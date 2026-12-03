@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { useCart } from "@/components/cart-context";
 
-type Order = { id: string; order_number: string; status: string; total_amount: number; shipping_status: string; tracking_url?: string; created_at: string; order_items?: { product_title: string; product_format: string; quantity: number }[] };
+type Order = { id: string; order_number: string; status: string; total_amount: number; shipping_status: string; tracking_url?: string; tracking_number?: string; flutterwave_transaction_id?: string | null; paid_at?: string | null; created_at: string; order_items?: { product_title: string; product_format: string; quantity: number }[] };
 type RecordItem = { id: string; title: string; data: Record<string, unknown>; created_at?: string };
 type Product = { id: string; slug: string; title: string; format: string; description: string; price: number; currency: string; cover_image_url?: string | null };
 type CatalogRecord = { id: string; title: string; data: Record<string, unknown> };
@@ -41,11 +41,14 @@ export default function CustomerDashboard() {
   const [active, setActive] = useState("dashboard");
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderFilter, setOrderFilter] = useState("all");
-  const [library, setLibrary] = useState<{ id: string; title: string; format: string; available: boolean }[]>([]);
+  const [library, setLibrary] = useState<{ id: string; productId: string; title: string; format: string; accessType: string; available: boolean; signedUrl?: string }[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [catalogRecords, setCatalogRecords] = useState<CatalogRecord[]>([]);
   const [records, setRecords] = useState<RecordItem[]>([]);
   const [title, setTitle] = useState("");
+  const [editingRecord, setEditingRecord] = useState<string | null>(null);
+  const [address, setAddress] = useState({ phone: "", line1: "", line2: "", city: "", state: "", postalCode: "", country: "" });
+  const [emailOrderUpdates, setEmailOrderUpdates] = useState(true);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -66,6 +69,16 @@ export default function CustomerDashboard() {
       if (!libraryResponse.ok) throw new Error(libraryData.error || "Unable to load your library.");
       setOrders(ordersData.orders || []);
       setLibrary(libraryData.items || []);
+    } else if (section === "notifications") {
+      const [ordersResponse, recordsResponse] = await Promise.all([
+        fetch("/api/account/orders", { headers: { Authorization: `Bearer ${accessToken}` } }),
+        fetch("/api/account/records?module=notifications", { headers: { Authorization: `Bearer ${accessToken}` } }),
+      ]);
+      const [ordersData, recordsData] = await Promise.all([ordersResponse.json(), recordsResponse.json()]);
+      if (!ordersResponse.ok || !recordsResponse.ok) throw new Error(ordersData.error || recordsData.error || "Could not load account alerts.");
+      setOrders(ordersData.orders || []); setRecords(recordsData.records || []);
+      const preferences = (recordsData.records || []).find((record: RecordItem) => record.title === "Notification preferences");
+      if (preferences && typeof preferences.data?.emailOrderUpdates === "boolean") setEmailOrderUpdates(preferences.data.emailOrderUpdates);
     } else if (["orders", "payments", "tracking"].includes(section)) {
       const response = await fetch("/api/account/orders", { headers: { Authorization: `Bearer ${accessToken}` } });
       const data = await response.json();
@@ -110,6 +123,19 @@ export default function CustomerDashboard() {
   }, [load, router]);
 
   useEffect(() => {
+    let stopped = false;
+    let channel: ReturnType<typeof supabaseBrowser.channel> | null = null;
+    void supabaseBrowser.auth.getSession().then(({ data }) => {
+      if (stopped || !data.session) return;
+      channel = supabaseBrowser.channel(`reader-dashboard-${data.session.user.id}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => { void load(active, data.session!.access_token); })
+        .on("postgres_changes", { event: "*", schema: "public", table: "entitlements" }, () => { void load(active, data.session!.access_token); })
+        .subscribe();
+    });
+    return () => { stopped = true; if (channel) void supabaseBrowser.removeChannel(channel); };
+  }, [active, load]);
+
+  useEffect(() => {
     if (active !== "dashboard") return;
     const refresh = window.setInterval(async () => {
       const accessToken = await token();
@@ -124,6 +150,7 @@ export default function CustomerDashboard() {
   async function selectSection(id: string) {
     setActive(id);
     setRecords([]);
+    setTitle(""); setEditingRecord(null); setAddress({ phone: "", line1: "", line2: "", city: "", state: "", postalCode: "", country: "" });
     const accessToken = await token();
     if (!accessToken) { router.replace("/account"); return; }
     try { await load(id, accessToken); setMessage(""); }
@@ -136,11 +163,34 @@ export default function CustomerDashboard() {
     setBusy(true); setMessage("");
     try {
       const accessToken = await token();
-      const response = await fetch("/api/account/records", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ module, title: title.trim(), data: {} }) });
+      const dataFields = active === "addresses" ? address : {};
+      const response = await fetch("/api/account/records", { method: editingRecord ? "PATCH" : "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ module, title: title.trim(), data: dataFields, ...(editingRecord ? { id: editingRecord } : {}) }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not save this item.");
-      setTitle(""); await load(active, accessToken); setMessage("Saved to your account.");
+      setTitle(""); setEditingRecord(null); setAddress({ phone: "", line1: "", line2: "", city: "", state: "", postalCode: "", country: "" }); await load(active, accessToken); setMessage(editingRecord ? "Your changes were saved." : "Saved to your account.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save this item."); }
+    finally { setBusy(false); }
+  }
+  async function saveWishlist(product: Product) {
+    setBusy(true); setMessage("");
+    try {
+      const accessToken = await token();
+      const response = await fetch("/api/account/records", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ module: "wishlist", title: product.title, data: { slug: product.slug } }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save this book.");
+      setActive("wishlist"); await load("wishlist", accessToken); setMessage("Book saved to your wishlist.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save this book."); }
+    finally { setBusy(false); }
+  }
+  async function saveNotificationPreferences() {
+    setBusy(true); setMessage("");
+    try {
+      const accessToken = await token();
+      const response = await fetch("/api/account/records", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ module: "notifications", title: "Notification preferences", data: { emailOrderUpdates } }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save alert preferences.");
+      await load("notifications", accessToken); setMessage("Email notification preference saved.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save alert preferences."); }
     finally { setBusy(false); }
   }
   async function removeRecord(id: string) {
@@ -153,6 +203,21 @@ export default function CustomerDashboard() {
       setRecords((items) => items.filter((item) => item.id !== id)); setMessage("Removed from your account.");
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not remove this item."); }
     finally { setBusy(false); }
+  }
+  async function getDigitalAccess(item: (typeof library)[number]) {
+    setBusy(true); setMessage("");
+    try {
+      const accessToken = await token();
+      const response = await fetch(`/api/library/${item.productId}`, { headers: { Authorization: `Bearer ${accessToken}` } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not open this digital purchase.");
+      setLibrary((currentItems) => currentItems.map((entry) => entry.id === item.id ? { ...entry, signedUrl: data.url } : entry));
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not open this digital purchase."); }
+    finally { setBusy(false); }
+  }
+  function editRecord(item: RecordItem) {
+    setEditingRecord(item.id); setTitle(item.title);
+    if (active === "addresses") setAddress({ phone: String(item.data?.phone || ""), line1: String(item.data?.line1 || ""), line2: String(item.data?.line2 || ""), city: String(item.data?.city || ""), state: String(item.data?.state || ""), postalCode: String(item.data?.postalCode || ""), country: String(item.data?.country || "") });
   }
   async function saveProfile(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setMessage("");
@@ -176,13 +241,14 @@ export default function CustomerDashboard() {
       {loading ? <p className="reader-empty">Loading your reader space…</p> : active === "dashboard" ? <>
         <div className="reader-stat-grid"><article><small>Orders placed</small><strong>{orders.length}</strong><span>Keep your purchases together</span></article><article><small>Paid total</small><strong>{new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(totalSpent)}</strong><span>Verified paid orders</span></article><article><small>Digital library</small><strong>{library.length}</strong><span>Books ready to read or listen</span></article><article><small>Cart items</small><strong>{cart.count}</strong><span>Saved on this device</span></article></div>
         <div className="reader-panel-grid"><article className="reader-panel"><div className="reader-panel-heading"><div><span className="admin-top-eyebrow">PURCHASE HISTORY</span><h2>Recent orders</h2></div><button type="button" className="admin-text-button" onClick={() => selectSection("orders")}>View orders</button></div>{orders.slice(0, 5).map((order) => <div className="reader-list-row" key={order.id}><div><b>{order.order_number}</b><small>{new Date(order.created_at).toLocaleDateString()}</small></div><span className={`admin-status ${order.status}`}>{order.status}</span></div>)}{!orders.length && <p className="reader-empty">Your order history will appear here after your first purchase.</p>}</article><article className="reader-panel"><span className="admin-top-eyebrow">YOUR LIBRARY</span><h2>Digital books</h2>{library.slice(0, 5).map((item) => <div className="reader-list-row" key={item.id}><div><b>{item.title}</b><small>{item.format}</small></div><span className={item.available ? "reader-ready" : "reader-pending"}>{item.available ? "Ready" : "Preparing"}</span></div>)}{!library.length && <p className="reader-empty">Digital editions you purchase will be available here.</p>}<Link className="text-link" href="/books">Explore the catalogue →</Link></article></div>
-      </> : active === "books" || active === "categories" || active === "authors" || active === "publishers" ? <article className="reader-panel"><h2>{current.label}</h2><p>{active === "books" ? "Browse active editions from the live bookstore catalogue." : `Explore ${current.label.toLowerCase()} currently listed by the bookstore.`}</p><div className="reader-catalogue">{active === "books" ? products.map((product) => <div className="reader-catalogue-item" key={product.id}><span className="admin-top-eyebrow">{product.format}</span><h3>{product.title}</h3><p>{product.description || "A book for your reading journey."}</p><div><b>{new Intl.NumberFormat("en-US", { style: "currency", currency: product.currency || "USD" }).format(Number(product.price))}</b><Link href={`/books/${product.slug}`}>View book →</Link></div></div>) : catalogRecords.map((record) => <div className="reader-catalogue-item" key={record.id}><span className="admin-top-eyebrow">{current.label}</span><h3>{record.title}</h3><p>{String(record.data?.description || "Discover related titles in the bookstore catalogue.")}</p><Link href="/books">Browse related books →</Link></div>)}{active === "books" && !products.length && <p className="reader-empty">There are no active titles in the catalogue yet.</p>}{active !== "books" && !catalogRecords.length && <p className="reader-empty">No {current.label.toLowerCase()} are listed yet.</p>}</div></article>
+      </> : active === "books" || active === "categories" || active === "authors" || active === "publishers" ? <article className="reader-panel"><h2>{current.label}</h2><p>{active === "books" ? "Browse active editions from the live bookstore catalogue." : `Explore ${current.label.toLowerCase()} currently listed by the bookstore.`}</p><div className="reader-catalogue">{active === "books" ? products.map((product) => <div className="reader-catalogue-item" key={product.id}><span className="admin-top-eyebrow">{product.format}</span><h3>{product.title}</h3><p>{product.description || "A book for your reading journey."}</p><div><b>{new Intl.NumberFormat("en-US", { style: "currency", currency: product.currency || "USD" }).format(Number(product.price))}</b><Link href={`/books/${product.slug}`}>View book →</Link></div><button type="button" className="button button-ghost-dark" disabled={busy} onClick={() => saveWishlist(product)}>Save to wishlist</button></div>) : catalogRecords.map((record) => <div className="reader-catalogue-item" key={record.id}><span className="admin-top-eyebrow">{current.label}</span><h3>{record.title}</h3><p>{String(record.data?.description || "Discover related titles in the bookstore catalogue.")}</p><Link href="/books">Browse related books →</Link></div>)}{active === "books" && !products.length && <p className="reader-empty">There are no active titles in the catalogue yet.</p>}{active !== "books" && !catalogRecords.length && <p className="reader-empty">No {current.label.toLowerCase()} are listed yet.</p>}</div></article>
         : active === "cart" ? <article className="reader-panel"><h2>Items saved for checkout</h2>{cart.items.map((item) => <div className="reader-list-row" key={item.slug}><div><b>{item.slug.replaceAll("-", " ")}</b><small>Quantity: {item.quantity}</small></div><button className="button button-ghost-dark" onClick={() => cart.remove(item.slug)}>Remove</button></div>)}{!cart.items.length && <p className="reader-empty">Your cart is empty.</p>}<Link className="button button-gold" href="/cart">Continue to checkout</Link></article>
-        : ["orders", "payments", "tracking"].includes(active) ? <article className="reader-panel"><div className="reader-panel-heading"><h2>{active === "payments" ? "Payment history" : active === "tracking" ? "Delivery progress" : "Order history"}</h2>{active === "orders" && <select value={orderFilter} onChange={(event) => setOrderFilter(event.target.value)} aria-label="Filter orders by status"><option value="all">All orders</option>{Array.from(new Set(orders.map((order) => order.status))).map((status) => <option value={status} key={status}>{status}</option>)}</select>}</div>{orders.filter((order) => active !== "orders" || orderFilter === "all" || order.status === orderFilter).map((order) => <div className="reader-order" key={order.id}><div className="reader-panel-heading"><div><b>{order.order_number}</b><small>{new Date(order.created_at).toLocaleDateString()}</small></div><span className={`admin-status ${order.status}`}>{order.status}</span></div><p>{(order.order_items || []).map((item) => `${item.product_title} · ${item.product_format} × ${item.quantity}`).join(" · ") || "Order details"}</p><div className="reader-list-row"><span>{active === "tracking" ? `Delivery: ${order.shipping_status}` : "Order total"}</span><b>{new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(order.total_amount || 0))}</b></div>{order.tracking_url && <a className="text-link" href={order.tracking_url} target="_blank" rel="noreferrer">Track delivery →</a>}</div>)}{!orders.length && <p className="reader-empty">No orders have been placed on this account yet.</p>}</article>
-        : ["downloads", "audiobooks"].includes(active) ? <article className="reader-panel"><h2>{current.label}</h2>{library.map((item) => <div className="reader-list-row" key={item.id}><div><b>{item.title}</b><small>{item.format}</small></div><span className={item.available ? "reader-ready" : "reader-pending"}>{item.available ? "Available" : "Pending file"}</span></div>)}{!library.length && <p className="reader-empty">Purchases for this library will appear here.</p>}</article>
+        : ["orders", "payments", "tracking"].includes(active) ? <article className="reader-panel"><div className="reader-panel-heading"><h2>{active === "payments" ? "Payment history" : active === "tracking" ? "Delivery progress" : "Order history"}</h2>{active === "orders" && <select value={orderFilter} onChange={(event) => setOrderFilter(event.target.value)} aria-label="Filter orders by status"><option value="all">All orders</option>{Array.from(new Set(orders.map((order) => order.status))).map((status) => <option value={status} key={status}>{status}</option>)}</select>}</div>{orders.filter((order) => active !== "orders" || orderFilter === "all" || order.status === orderFilter).map((order) => <div className="reader-order" key={order.id}><div className="reader-panel-heading"><div><b>{order.order_number}</b><small>{new Date(order.created_at).toLocaleDateString()}</small></div><span className={`admin-status ${order.status}`}>{order.status}</span></div><p>{(order.order_items || []).map((item) => `${item.product_title} · ${item.product_format} × ${item.quantity}`).join(" · ") || "Order details"}</p><div className="reader-list-row"><span>{active === "tracking" ? `Delivery: ${order.shipping_status}` : "Order total"}</span><b>{new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(order.total_amount || 0))}</b></div>{active === "payments" && <div className="reader-list-row"><span>Transaction</span><b>{order.flutterwave_transaction_id || (order.status === "pending" ? "Awaiting payment" : "—")}</b></div>}{active === "payments" && order.paid_at && <small className="reader-payment-date">Paid {new Date(order.paid_at).toLocaleString()}</small>}{active === "tracking" && order.tracking_number && <p>Tracking number: {order.tracking_number}</p>}{order.tracking_url && <a className="text-link" href={order.tracking_url} target="_blank" rel="noreferrer">Track delivery →</a>}</div>)}{!orders.length && <p className="reader-empty">No orders have been placed on this account yet.</p>}</article>
+        : ["downloads", "audiobooks"].includes(active) ? <article className="reader-panel"><h2>{current.label}</h2>{library.map((item) => <div className="reader-list-row reader-library-row" key={item.id}><div><b>{item.title}</b><small>{item.format}</small>{active === "audiobooks" && item.signedUrl && <audio controls preload="none" src={item.signedUrl}>Your browser does not support audio playback.</audio>}</div>{!item.available ? <span className="reader-pending">File not uploaded yet</span> : item.accessType === "audiobook" && item.signedUrl ? <span className="reader-ready">Ready to listen</span> : item.signedUrl ? <a className="text-link" href={item.signedUrl} target="_blank" rel="noreferrer">Open eBook →</a> : <button className="button button-ghost-dark" disabled={busy} onClick={() => getDigitalAccess(item)}>{busy ? "Preparing…" : active === "audiobooks" ? "Listen" : "Download / read"}</button>}</div>)}{!library.length && <p className="reader-empty">Purchases for this library will appear here.</p>}</article>
+        : active === "notifications" ? <><article className="reader-panel"><div className="reader-panel-heading"><h2>Recent order alerts</h2></div>{orders.slice(0, 10).map((order) => <div className="reader-list-row" key={order.id}><div><b>{order.order_number}</b><small>{order.shipping_status === "not_required" ? `Payment ${order.status}` : `Payment ${order.status} · Delivery ${order.shipping_status}`}</small></div><span className={`admin-status ${order.status}`}>{order.status}</span></div>)}{!orders.length && <p className="reader-empty">Order and delivery alerts will appear here after a purchase.</p>}</article><article className="reader-panel"><h2>Notification preferences</h2><label className="reader-checkbox"><input type="checkbox" checked={emailOrderUpdates} onChange={(event) => setEmailOrderUpdates(event.target.checked)} /> Email me order and delivery updates</label><p>In-app order alerts remain available in this dashboard.</p><button className="button button-gold" disabled={busy} onClick={saveNotificationPreferences}>{busy ? "Saving…" : "Save preferences"}</button></article>{records.filter((record) => record.title !== "Notification preferences").map((record) => <article className="reader-panel" key={record.id}><div className="reader-list-row"><div><b>{record.title}</b><small>{String(record.data?.shippingStatus || "Account alert")}</small></div><button className="button button-ghost-dark" onClick={() => removeRecord(record.id)}>Dismiss</button></div>{typeof record.data?.trackingUrl === "string" && <a className="text-link" href={record.data.trackingUrl} target="_blank" rel="noreferrer">Track delivery →</a>}</article>)}</>
         : active === "profile" ? <article className="reader-panel"><h2>Reader profile</h2><p>{email}</p><form className="reader-form" onSubmit={saveProfile}><label>Display name<input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} required /></label><button className="button button-gold" disabled={busy}>{busy ? "Saving…" : "Save profile"}</button></form></article>
         : active === "support" ? <article className="reader-panel"><h2>How can we help?</h2><p>For help with an order, include your order number so the support team can locate it quickly.</p><Link className="button button-gold" href="/contact">Contact bookstore support</Link><Link className="text-link" href="/faq">Browse frequently asked questions →</Link></article>
-        : <article className="reader-panel"><div className="reader-panel-heading"><div><span className="admin-top-eyebrow">ACCOUNT RECORDS</span><h2>{current.label}</h2></div></div><p>{current.description}</p>{current.recordModule && <form className="reader-form" onSubmit={addRecord}><label>{active === "addresses" ? "Address label" : active === "wishlist" ? "Book title" : "Preference or reminder"}<input required value={title} onChange={(event) => setTitle(event.target.value)} placeholder={active === "addresses" ? "Home delivery" : "Add a note"} maxLength={180} /></label><button className="button button-gold" disabled={busy}>{busy ? "Saving…" : "Save"}</button></form>}{records.map((item) => <div className="reader-list-row" key={item.id}><div><b>{item.title}</b><small>{item.created_at ? new Date(item.created_at).toLocaleDateString() : "Saved to your account"}</small></div><button className="button button-ghost-dark" disabled={busy} onClick={() => removeRecord(item.id)}>Remove</button></div>)}{!records.length && <p className="reader-empty">Nothing saved here yet. Add a record above to keep it with your account.</p>}</article>}
+        : <article className="reader-panel"><div className="reader-panel-heading"><div><span className="admin-top-eyebrow">ACCOUNT RECORDS</span><h2>{current.label}</h2></div></div><p>{current.description}</p>{current.recordModule && <form className="reader-form reader-record-form" onSubmit={addRecord}><label>{active === "addresses" ? "Address label" : active === "wishlist" ? "Book title" : "Preference or reminder"}<input required value={title} onChange={(event) => setTitle(event.target.value)} placeholder={active === "addresses" ? "Home delivery" : "Add a note"} maxLength={180} /></label>{active === "addresses" && <div className="reader-address-fields"><label>Phone<input value={address.phone} onChange={(event) => setAddress((value) => ({ ...value, phone: event.target.value }))} autoComplete="tel" /></label><label>Address line 1<input required value={address.line1} onChange={(event) => setAddress((value) => ({ ...value, line1: event.target.value }))} autoComplete="address-line1" /></label><label>Address line 2<input value={address.line2} onChange={(event) => setAddress((value) => ({ ...value, line2: event.target.value }))} autoComplete="address-line2" /></label><label>City<input required value={address.city} onChange={(event) => setAddress((value) => ({ ...value, city: event.target.value }))} autoComplete="address-level2" /></label><label>State / region<input value={address.state} onChange={(event) => setAddress((value) => ({ ...value, state: event.target.value }))} autoComplete="address-level1" /></label><label>Postal code<input value={address.postalCode} onChange={(event) => setAddress((value) => ({ ...value, postalCode: event.target.value }))} autoComplete="postal-code" /></label><label>Country<input required value={address.country} onChange={(event) => setAddress((value) => ({ ...value, country: event.target.value }))} autoComplete="country-name" /></label></div>}<button className="button button-gold" disabled={busy}>{busy ? "Saving…" : editingRecord ? "Save changes" : "Save"}</button>{editingRecord && <button type="button" className="button button-ghost-dark" onClick={() => { setEditingRecord(null); setTitle(""); setAddress({ phone: "", line1: "", line2: "", city: "", state: "", postalCode: "", country: "" }); }}>Cancel</button>}</form>}{records.map((item) => <div className="reader-list-row" key={item.id}><div><b>{item.title}</b><small>{active === "addresses" ? [item.data?.line1, item.data?.city, item.data?.state, item.data?.postalCode, item.data?.country].filter(Boolean).join(", ") : item.created_at ? new Date(item.created_at).toLocaleDateString() : "Saved to your account"}</small></div><div className="reader-record-actions">{typeof item.data?.slug === "string" && <Link className="button button-ghost-dark" href={`/books/${item.data.slug}`}>View book</Link>}<button className="button button-ghost-dark" disabled={busy} onClick={() => editRecord(item)}>Edit</button><button className="button button-ghost-dark" disabled={busy} onClick={() => removeRecord(item.id)}>Remove</button></div></div>)}{!records.length && <p className="reader-empty">Nothing saved here yet. Add a record above to keep it with your account.</p>}</article>}
     </section>
   </main>;
 }
