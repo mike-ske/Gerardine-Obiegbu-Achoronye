@@ -18,9 +18,12 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
-    'flutterwave' => [
-        'secret_key' => env('FLW_SECRET_KEY'),
-        'webhook_secret' => env('FLW_WEBHOOK_SECRET_HASH'),
+    'paystack' => [
+        'public_key' => env('PAYSTACK_PUBLIC_KEY'),
+        'secret_key' => env('PAYSTACK_SECRET_KEY'),
+        'callback_url' => env('PAYSTACK_CALLBACK_URL'),
+        'webhook_url' => env('PAYSTACK_WEBHOOK_URL'),
+        'currency' => env('PAYSTACK_CURRENCY', 'NGN'),
     ],
 
     'ses' => [

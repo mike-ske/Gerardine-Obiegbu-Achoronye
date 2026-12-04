@@ -29,14 +29,12 @@ class DatabaseSeeder extends Seeder
         Role::where('name', 'admin')->first()?->permissions()->sync(Permission::pluck('id')->all());
         Role::where('name', 'manager')->first()?->permissions()->sync(Permission::whereIn('name', ['catalog.manage', 'orders.manage', 'customers.view', 'reports.view', 'shipping.manage'])->pluck('id')->all());
 
-        if (app()->environment('local')) {
-            $email = mb_strtolower((string) config('bookstore.admin_email', 'micahalumona@gmail.com'));
-            $password = (string) config('bookstore.admin_password');
-            if ($email !== '' && $password !== '') {
-                $admin = User::firstOrCreate(['email' => $email], ['name' => 'Gerardine Bookstore Admin', 'password' => Hash::make($password), 'email_verified_at' => now()]);
-                $admin->roles()->syncWithoutDetaching([Role::where('name', 'admin')->value('id')]);
-                Customer::firstOrCreate(['email' => $email], ['user_id' => $admin->id, 'full_name' => $admin->name]);
-            }
+        $email = mb_strtolower((string) config('bookstore.admin_email', ''));
+        $password = (string) config('bookstore.admin_password');
+        if ($email !== '' && $password !== '') {
+            $admin = User::firstOrCreate(['email' => $email], ['name' => 'Gerardine Bookstore Admin', 'password' => Hash::make($password), 'email_verified_at' => now()]);
+            $admin->roles()->syncWithoutDetaching([Role::where('name', 'admin')->value('id')]);
+            Customer::firstOrCreate(['email' => $email], ['user_id' => $admin->id, 'full_name' => $admin->name]);
         }
 
         $this->call(IntegratedLearningProgramSeeder::class);

@@ -60,10 +60,14 @@ The command writes a private JSON report under `storage/app/migration-reports/`.
 
 1. Back up the target database and export report. Keep the source project available and read-only during the verification window.
 2. Compare source/export/import totals and inspect representative orders, shipping state, customer links, and purchase entitlements. Confirm purchased digital files return short-lived signed downloads only to entitled customers.
-3. In Flutterwave test mode, verify a successful transaction, invalid signature, duplicate webhook, amount/currency mismatch, and failed checkout. Confirm only successful verified payments create digital entitlements.
+3. In Paystack test mode, verify a successful transaction, invalid signature, duplicate webhook, amount/currency mismatch, and failed checkout. Confirm only successful verified payments create digital entitlements.
+
+### Paystack checkout currency
+
+The catalogue keeps its USD prices. Set `PAYSTACK_CURRENCY=NGN` and configure `USD_TO_NGN_RATE` (NGN per USD) in the backend environment. The server converts the complete USD order, including USD shipping, to NGN before creating the Paystack transaction. Orders retain the original USD totals and store the NGN payment amount and exchange rate separately so verification compares against the exact amount charged. Update the configured rate when your checkout rate changes.
 4. Test customer and administrator login, password reset, account isolation, stock updates, order tracking, queued notification delivery, catalog changes, and file upload/download.
 5. Stop writes to the old app for the final delta/cutover window. This command is a one-time snapshot exporter, not a live CDC replicator; any writes after the snapshot need a final export and idempotent import before routing traffic.
-6. Point Vercel `LARAVEL_API_URL` to Laravel, set the correct frontend origin in `FRONTEND_URL`, configure the Flutterwave webhook URL, and run smoke checks.
+6. Point Vercel `LARAVEL_API_URL` to Laravel, set the correct frontend origin in `FRONTEND_URL`, configure the Paystack webhook URL, and run smoke checks.
 7. Retain Supabase backups and the source project through the agreed rollback window. Remove the temporary Supabase service key from `backend/.env` and rotate it after migration.
 
 After source products and orders are imported, configure the private storage disk and run `php artisan db:seed --class=DigitalBooksSeeder` to copy the included eBook/audio assets and attach them to the two digital catalog editions. Existing edition prices are retained; new local editions use the storefront demo prices.

@@ -137,7 +137,7 @@ return new class extends Migration
         Schema::create('payments', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->foreignUuid('order_id')->constrained()->cascadeOnDelete();
-            $table->string('provider', 32)->default('flutterwave');
+            $table->string('provider', 32)->default('paystack');
             $table->string('tx_ref')->unique();
             $table->string('transaction_id')->nullable()->unique();
             $table->string('status', 24)->index();
@@ -150,7 +150,7 @@ return new class extends Migration
         });
         Schema::create('payment_webhooks', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->string('provider', 32)->default('flutterwave');
+            $table->string('provider', 32)->default('paystack');
             $table->string('provider_event_id')->nullable()->unique();
             $table->string('tx_ref')->index();
             $table->string('transaction_id')->nullable();

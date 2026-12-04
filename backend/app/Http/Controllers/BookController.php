@@ -28,11 +28,25 @@ class BookController extends Controller
 
             return response()->json(['format' => $book->format, 'inventoryQuantity' => $book->inventory_quantity]);
         }
+        $format = $request->query('format');
+        abort_if($format && ! in_array($format, ['ebook', 'audiobook', 'paperback', 'hardcover', 'program'], true), 400, 'Choose a valid catalogue format.');
         $page = max(1, (int) $request->query('page', 1));
-        $catalog = Cache::remember("catalog:v4:{$page}", 60, function () use ($page) {
-            $products = Book::where('is_active', true)->orderBy('title')->paginate(100, ['id', 'slug', 'title', 'format', 'description', 'price', 'currency', 'cover_image_url', 'is_active'], 'page', $page);
+        $catalog = Cache::remember("catalog:v6:".($format ?: 'all').":{$page}", 60, function () use ($page, $format) {
+            $query = Book::where('is_active', true);
+            if ($format) {
+                $query->where('format', $format);
+            }
+            $products = $query->orderBy('title')->paginate(100, ['id', 'slug', 'title', 'format', 'description', 'price', 'currency', 'cover_image_url', 'is_active'], 'page', $page);
 
-            return ['products' => $products->items(), 'meta' => ['current_page' => $products->currentPage(), 'last_page' => $products->lastPage(), 'total' => $products->total()]];
+            // Cache plain arrays rather than Eloquent model instances. Serialized models
+            // can become __PHP_Incomplete_Class values when a cache is shared across
+            // PHP workers or deployments, which breaks the storefront JSON proxy.
+            $items = collect($products->items())->map(fn (Book $book) => $book->only([
+                'id', 'slug', 'title', 'format', 'description', 'price', 'currency',
+                'cover_image_url', 'is_active',
+            ]))->all();
+
+            return ['products' => $items, 'meta' => ['current_page' => $products->currentPage(), 'last_page' => $products->lastPage(), 'total' => $products->total()]];
         });
 
         return response()->json($catalog);

@@ -1,6 +1,6 @@
 # Gerardine Bookstore
 
-Next.js storefront and customer/admin dashboards backed by a Laravel API, MySQL, Redis, private object storage, Sanctum authentication, and Flutterwave hosted checkout.
+Next.js storefront and customer/admin dashboards backed by a Laravel API, MySQL, Redis, private object storage, Sanctum authentication, and Paystack hosted checkout.
 
 ## Repository layout
 
@@ -8,7 +8,7 @@ Next.js storefront and customer/admin dashboards backed by a Laravel API, MySQL,
 - `backend/` — Laravel API, database migrations, queue workers, mail, private storage, and Supabase migration command.
 - `supabase/` — original source migrations retained for reference. The migration process never deletes source records.
 
-The current migration intentionally excludes real coupon redemption, review moderation, and staff invitation workflows. No payment is considered complete until Flutterwave verification succeeds. Digital purchase access is created only after settlement.
+The current migration intentionally excludes real coupon redemption, review moderation, and staff invitation workflows. No payment is considered complete until Paystack verification succeeds. Digital purchase access is created only after settlement.
 
 ## Local development
 
@@ -19,7 +19,7 @@ npm install
 cp .env.example .env.local
 ```
 
-Set `LARAVEL_API_URL` in `.env.local` to the API address, then configure `backend/.env` from `backend/.env.example`. Set the database, Redis, mail, Flutterwave test, and private S3-compatible storage values. From `backend/`:
+Set `LARAVEL_API_URL` in `.env.local` to the API address, then configure `backend/.env` from `backend/.env.example`. Set the database, Redis, mail, Paystack test keys, and private S3-compatible storage values. From `backend/`:
 
 ```sh
 composer install
@@ -45,13 +45,13 @@ In local development, `php artisan db:seed` creates the demo admin `micahalumona
 
 ## Production configuration
 
-Deploy the Next.js app to Vercel and Laravel to a PHP host. Configure `LARAVEL_API_URL` and `NEXT_PUBLIC_SITE_URL` on Vercel. Set `NEXT_PUBLIC_BOOKING_URL` to the Calendly event URL to show the embedded booking calendar on the consultation page. Run `php artisan db:seed --no-interaction` to publish the learning programs and paperback/hardcover editions with their catalog prices and stock. On Laravel, configure MySQL, Redis cache/queue, SMTP or another mail transport, HTTPS `APP_URL` and `FRONTEND_URL`, Flutterwave secret/webhook values, private S3-compatible storage, `ADMIN_EMAIL`, and a strong `ADMIN_PASSWORD`. Keep all secrets server-side; never use a `NEXT_PUBLIC_` prefix for them.
+Deploy the Next.js app and Laravel API on the domain configured for the Paystack callback and webhook routes. Configure `LARAVEL_API_URL` and `NEXT_PUBLIC_SITE_URL` on Vercel. Set `NEXT_PUBLIC_BOOKING_URL` to the Calendly event URL to show the embedded booking calendar on the consultation page. Run `php artisan db:seed --no-interaction` to publish the learning programs and paperback/hardcover editions with their catalog prices and stock. On Laravel, configure MySQL, Redis cache/queue, SMTP or another mail transport, HTTPS `APP_URL` and `FRONTEND_URL`, Paystack test or live keys and callback/webhook URLs, private S3-compatible storage, `ADMIN_EMAIL`, and a strong `ADMIN_PASSWORD`. Keep payment secrets server-side; never use a `NEXT_PUBLIC_` prefix for them. Register `PAYSTACK_WEBHOOK_URL` in the Paystack dashboard as the charge event webhook.
 
 The eBook PDF and audiobook chapter are included in `backend/database/seeders/assets`. Local `php artisan db:seed` provisions them and the demo books. After importing production data and configuring private storage, run `php artisan db:seed --class=DigitalBooksSeeder` to place the assets in the private disk and create/update their catalog entries. The audiobook sample is served publicly as a preview; the chapter and eBook PDF are available through entitlement-checked signed URLs after verified payment.
 
-Set the Flutterwave webhook URL to `https://<api-host>/api/v1/webhooks/flutterwave`. Set its secret hash to the same `FLW_WEBHOOK_SECRET_HASH`. Configure object storage CORS for the Vercel storefront origin to allow signed `PUT` uploads with `Content-Type`. The bucket must remain private.
+The Next.js app forwards `PAYSTACK_WEBHOOK_URL` to Laravel's `/api/v1/webhooks/paystack` handler. Configure object storage CORS for the storefront origin to allow signed `PUT` uploads with `Content-Type`. The bucket must remain private.
 
-For deployments, run `php artisan migrate --force` once, keep a continuously running queue worker, and configure scheduled maintenance/backup monitoring on the host. Enable TLS, restrict database access, rotate secrets, and test checkout with Flutterwave test credentials before live mode.
+For deployments, run `php artisan migrate --force` once, keep a continuously running queue worker, and configure scheduled maintenance/backup monitoring on the host. Enable TLS, restrict database access, rotate secrets, and test checkout with Paystack test credentials before live mode.
 
 ## Verification
 

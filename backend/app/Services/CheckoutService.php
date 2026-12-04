@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 
 class CheckoutService
 {
-    public function __construct(private readonly FlutterwaveService $payments) {}
+    public function __construct(private readonly PaystackService $payments) {}
 
     public function create(array $input, ?User $user): array
     {
@@ -62,8 +62,20 @@ class CheckoutService
         }, 3);
 
         $total = round($lines['subtotal'] + $lines['shipping'], 2);
+        $paymentCurrency = strtoupper((string) config('services.paystack.currency', 'NGN'));
+        $exchangeRate = null;
+        if ($lines['currency'] === 'USD' && $paymentCurrency === 'NGN') {
+            $configuredRate = config('bookstore.usd_to_ngn_rate');
+            if (! is_numeric($configuredRate) || (float) $configuredRate <= 0) {
+                throw ValidationException::withMessages(['payment' => 'USD to NGN conversion is not configured. Set USD_TO_NGN_RATE before accepting payments.']);
+            }
+            $exchangeRate = (float) $configuredRate;
+        } elseif ($lines['currency'] !== $paymentCurrency) {
+            throw ValidationException::withMessages(['payment' => 'The configured Paystack currency does not match the product currency.']);
+        }
+        $paymentAmount = $exchangeRate === null ? $total : round($total * $exchangeRate, 2);
         $reference = 'GB-'.now()->format('YmdHis').'-'.Str::upper(Str::random(8));
-        $order = DB::transaction(function () use ($input, $user, $lines, $total, $reference) {
+        $order = DB::transaction(function () use ($input, $user, $lines, $total, $paymentCurrency, $paymentAmount, $exchangeRate, $reference) {
             $customer = Customer::where('email', mb_strtolower($input['email']))->lockForUpdate()->first();
             if ($customer && $user && $customer->user_id && $customer->user_id !== $user->id) {
                 throw ValidationException::withMessages(['email' => 'That email is linked to another account. Sign in to continue.']);
@@ -80,6 +92,7 @@ class CheckoutService
             $order = Order::create([
                 'order_number' => 'GB-'.Str::upper(Str::random(10)), 'tx_ref' => $reference, 'customer_id' => $customer->id, 'status' => 'pending',
                 'currency' => $lines['currency'], 'subtotal' => $lines['subtotal'], 'shipping_amount' => $lines['shipping'], 'total_amount' => $total,
+                'payment_currency' => $paymentCurrency, 'payment_amount' => $paymentAmount, 'exchange_rate' => $exchangeRate,
                 'shipping_name' => $input['shipping']['name'] ?? null, 'shipping_phone' => $input['shipping']['phone'] ?? null,
                 'shipping_address_line1' => $input['shipping']['line1'] ?? null, 'shipping_address_line2' => $input['shipping']['line2'] ?? null,
                 'shipping_city' => $input['shipping']['city'] ?? null, 'shipping_state' => $input['shipping']['state'] ?? null,
@@ -101,11 +114,11 @@ class CheckoutService
             return $order;
         }, 3);
 
-        // Persist the order before asking Flutterwave to create a checkout session.
-        // Flutterwave can notify us as soon as the customer pays, so the tx_ref
+        // Persist the order before asking Paystack to create a checkout session.
+        // Paystack can notify us as soon as the customer pays, so the tx_ref
         // must already resolve to an order when the webhook arrives.
         try {
-            $checkoutUrl = $this->payments->initialize($reference, $total, $lines['currency'], $input['email'], $input['fullName']);
+            $checkoutUrl = $this->payments->initialize($reference, $paymentAmount, $paymentCurrency, $input['email'], $input['fullName']);
         } catch (\Throwable $exception) {
             DB::transaction(function () use ($order) {
                 $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->first();

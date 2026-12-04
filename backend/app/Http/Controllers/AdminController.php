@@ -216,7 +216,9 @@ class AdminController extends Controller
     private function invalidateCatalog(): void
     {
         foreach (range(1, 100) as $page) {
-            Cache::forget("catalog:v4:{$page}");
+            foreach (['all', 'ebook', 'audiobook', 'paperback', 'hardcover', 'program'] as $format) {
+                Cache::forget("catalog:v6:{$format}:{$page}");
+            }
         }
     }
 }

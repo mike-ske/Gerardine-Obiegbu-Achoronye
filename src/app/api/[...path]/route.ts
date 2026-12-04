@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getLaravelApiUrl } from "@/lib/backend-url";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -6,14 +7,13 @@ const tokenCookie = "bookstore_api_token";
 
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
-  const base = process.env.LARAVEL_API_URL;
-  if (!base) return NextResponse.json({ error: "The bookstore API is not configured." }, { status: 503 });
+  const base = getLaravelApiUrl();
 
   const target = new URL(`/api/v1/${path.map(encodeURIComponent).join("/")}${request.nextUrl.search}`, base);
   const headers = new Headers({ accept: request.headers.get("accept") || "application/json" });
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
-  for (const name of ["verif-hash", "flutterwave-signature", "x-request-id"]) {
+  for (const name of ["x-paystack-signature", "x-request-id"]) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }

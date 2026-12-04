@@ -5,7 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CustomerController;
-use App\Http\Controllers\FlutterwaveController;
+use App\Http\Controllers\PaystackController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle:api')->group(function () {
@@ -19,8 +19,8 @@ Route::middleware('throttle:api')->group(function () {
     Route::post('/checkout', [CheckoutController::class, 'create']);
     Route::post('/contact', [CustomerController::class, 'contact']);
     Route::get('/health', fn () => response()->json(['status' => 'ok', 'service' => 'bookstore-api']));
-    Route::post('/webhooks/flutterwave', [FlutterwaveController::class, 'webhook'])->name('flutterwave.webhook');
-    Route::post('/payments/verify', [FlutterwaveController::class, 'verifyReturn']);
+    Route::post('/webhooks/paystack', [PaystackController::class, 'webhook'])->name('paystack.webhook');
+    Route::post('/payments/verify', [PaystackController::class, 'verifyReturn']);
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/auth/me', [AuthController::class, 'me']);

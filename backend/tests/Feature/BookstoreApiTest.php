@@ -8,7 +8,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Role;
 use App\Models\User;
-use App\Services\FlutterwaveService;
+use App\Services\PaystackService;
 use App\Services\PaymentProcessor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -57,14 +57,14 @@ class BookstoreApiTest extends TestCase
     {
         Book::create(['slug' => 'pilgrim-ebook', 'title' => 'The Pilgrim Journey', 'format' => 'ebook', 'price' => 10.00, 'currency' => 'USD', 'is_active' => true, 'description' => 'A story.']);
         $this->getJson('/api/v1/catalog')->assertOk()->assertJsonPath('products.0.price', '10.00');
-        $payment = $this->mock(FlutterwaveService::class);
+        $payment = $this->mock(PaystackService::class);
         $payment->shouldReceive('initialize')->once()->andReturnUsing(function (string $reference) {
             $this->assertDatabaseHas('orders', ['tx_ref' => $reference, 'status' => 'pending']);
 
-            return 'https://checkout.flutterwave.com/pay/example';
+            return 'https://checkout.paystack.com/example';
         });
         $this->postJson('/api/v1/checkout', ['email' => 'guest@example.com', 'fullName' => 'Guest Reader', 'items' => [['slug' => 'pilgrim-ebook', 'quantity' => 1]]])
-            ->assertCreated()->assertJsonPath('checkoutUrl', 'https://checkout.flutterwave.com/pay/example');
+            ->assertCreated()->assertJsonPath('checkoutUrl', 'https://checkout.paystack.com/example');
         $this->assertDatabaseHas('orders', ['status' => 'pending', 'total_amount' => '10.00']);
         $this->assertDatabaseHas('order_items', ['product_title' => 'The Pilgrim Journey', 'quantity' => 1]);
     }
@@ -91,10 +91,10 @@ class BookstoreApiTest extends TestCase
         $this->withToken($token)->getJson('/api/v1/library/'.$book->id)->assertOk()->assertJsonStructure(['url', 'expiresIn']);
     }
 
-    public function test_flutterwave_webhook_rejects_invalid_signatures(): void
+    public function test_paystack_webhook_rejects_invalid_signatures(): void
     {
-        config(['services.flutterwave.webhook_secret' => 'expected-secret']);
-        $this->postJson('/api/v1/webhooks/flutterwave', ['event' => 'charge.completed'])->assertUnauthorized();
+        config(['services.paystack.secret_key' => 'expected-secret']);
+        $this->postJson('/api/v1/webhooks/paystack', ['event' => 'charge.success'], ['x-paystack-signature' => 'invalid'])->assertUnauthorized();
     }
 
     public function test_consultation_requests_are_visible_and_trackable_by_admins(): void
