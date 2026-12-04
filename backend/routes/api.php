@@ -45,6 +45,7 @@ Route::middleware('throttle:api')->group(function () {
             Route::delete('/products', [AdminController::class, 'deleteProduct']);
             Route::post('/products/upload', [AdminController::class, 'upload']);
             Route::get('/customers', [AdminController::class, 'customers']);
+            Route::post('/customers', [AdminController::class, 'createCustomer']);
             Route::get('/contact-requests', [AdminController::class, 'contactRequests']);
             Route::patch('/contact-requests', [AdminController::class, 'updateContactRequest']);
             Route::get('/records', [AdminController::class, 'records']);

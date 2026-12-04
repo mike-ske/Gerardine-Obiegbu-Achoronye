@@ -6,25 +6,30 @@ use App\Mail\OrderUpdateMail;
 use App\Models\Book;
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\Role;
 use App\Models\Shipment;
 use App\Models\StoreRecord;
+use App\Models\User;
 use App\Services\AuditLogger;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 
 class AdminController extends Controller
 {
     private const MODULES = ['categories', 'authors', 'publishers', 'discounts', 'notifications', 'pages', 'settings', 'shipping_methods'];
 
-    public function session(Request $request)
+    public function session(Request $request): JsonResponse
     {
         $user = $request->user();
 
-        return response()->json(['id' => $user->id, 'email' => $user->email, 'fullName' => $user->name, 'role' => $user->roles()->value('name')]);
+        return response()->json(['id' => $user->id, 'email' => $user->email, 'fullName' => $user->name, 'phone' => $user->phone, 'role' => $user->roles()->value('name')]);
     }
 
     public function products()
@@ -149,6 +154,45 @@ class AdminController extends Controller
         $rows = Customer::withCount('orders')->orderByDesc('created_at')->paginate(100);
 
         return response()->json(['customers' => $rows->items(), 'meta' => ['current_page' => $rows->currentPage(), 'last_page' => $rows->lastPage(), 'total' => $rows->total()]]);
+    }
+
+    public function createCustomer(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => 'required|string|min:2|max:120',
+            'email' => 'required|email:rfc|max:254|unique:users,email',
+            'phone' => 'nullable|string|max:40',
+            'password' => ['required', 'confirmed', PasswordRule::min(8)->letters()->numbers()],
+        ]);
+        $email = mb_strtolower($data['email']);
+
+        $customer = DB::transaction(function () use ($data, $email, $request) {
+            $customer = Customer::where('email', $email)->lockForUpdate()->first();
+            if ($customer?->user_id) {
+                abort(409, 'This email is already connected to a customer account.');
+            }
+
+            $user = User::create([
+                'name' => $data['name'],
+                'email' => $email,
+                'phone' => $data['phone'] ?? null,
+                'password' => Hash::make($data['password']),
+            ]);
+            $customerRole = Role::firstOrCreate(['name' => 'customer'], ['label' => 'Customer']);
+            $user->roles()->sync([$customerRole->id]);
+
+            if ($customer) {
+                $customer->update(['user_id' => $user->id, 'full_name' => $user->name, 'phone' => $user->phone]);
+            } else {
+                $customer = Customer::create(['user_id' => $user->id, 'email' => $email, 'full_name' => $user->name, 'phone' => $user->phone]);
+            }
+
+            app(AuditLogger::class)->record($request->user(), 'customer.created', 'customer', $customer->id);
+
+            return $customer->loadCount('orders');
+        }, 3);
+
+        return response()->json(['customer' => $customer], 201);
     }
 
     public function contactRequests()
