@@ -1,9 +1,10 @@
 "use client";
+import { apiFetch } from "@/lib/api-client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { supabaseBrowser } from "@/lib/supabase-browser";
+import { bookstoreAuth } from "@/lib/auth-client";
 import { useCart } from "@/components/cart-context";
 
 type Order = { id: string; order_number: string; status: string; total_amount: number; shipping_status: string; tracking_url?: string; tracking_number?: string; flutterwave_transaction_id?: string | null; paid_at?: string | null; created_at: string; order_items?: { product_title: string; product_format: string; quantity: number }[] };
@@ -55,14 +56,14 @@ export default function CustomerDashboard() {
   const current = menus.find((item) => item.id === active) ?? menus[0];
   const totalSpent = useMemo(() => orders.filter((order) => order.status === "paid").reduce((sum, order) => sum + Number(order.total_amount || 0), 0), [orders]);
 
-  const token = useCallback(async () => (await supabaseBrowser.auth.getSession()).data.session?.access_token ?? "", []);
+  const token = useCallback(async () => (await bookstoreAuth.auth.getSession()).data.session?.access_token ?? "", []);
 
   const load = useCallback(async (section: string, accessToken: string) => {
     setMessage("");
     if (section === "dashboard") {
       const [ordersResponse, libraryResponse] = await Promise.all([
-        fetch("/api/account/orders", { headers: { Authorization: `Bearer ${accessToken}` } }),
-        fetch("/api/account/library", { headers: { Authorization: `Bearer ${accessToken}` } }),
+        apiFetch("/api/account/orders", { headers: { Authorization: `Bearer ${accessToken}` } }),
+        apiFetch("/api/account/library", { headers: { Authorization: `Bearer ${accessToken}` } }),
       ]);
       const [ordersData, libraryData] = await Promise.all([ordersResponse.json(), libraryResponse.json()]);
       if (!ordersResponse.ok) throw new Error(ordersData.error || "Unable to load your orders.");
@@ -71,8 +72,8 @@ export default function CustomerDashboard() {
       setLibrary(libraryData.items || []);
     } else if (section === "notifications") {
       const [ordersResponse, recordsResponse] = await Promise.all([
-        fetch("/api/account/orders", { headers: { Authorization: `Bearer ${accessToken}` } }),
-        fetch("/api/account/records?module=notifications", { headers: { Authorization: `Bearer ${accessToken}` } }),
+        apiFetch("/api/account/orders", { headers: { Authorization: `Bearer ${accessToken}` } }),
+        apiFetch("/api/account/records?module=notifications", { headers: { Authorization: `Bearer ${accessToken}` } }),
       ]);
       const [ordersData, recordsData] = await Promise.all([ordersResponse.json(), recordsResponse.json()]);
       if (!ordersResponse.ok || !recordsResponse.ok) throw new Error(ordersData.error || recordsData.error || "Could not load account alerts.");
@@ -80,12 +81,12 @@ export default function CustomerDashboard() {
       const preferences = (recordsData.records || []).find((record: RecordItem) => record.title === "Notification preferences");
       if (preferences && typeof preferences.data?.emailOrderUpdates === "boolean") setEmailOrderUpdates(preferences.data.emailOrderUpdates);
     } else if (["orders", "payments", "tracking"].includes(section)) {
-      const response = await fetch("/api/account/orders", { headers: { Authorization: `Bearer ${accessToken}` } });
+      const response = await apiFetch("/api/account/orders", { headers: { Authorization: `Bearer ${accessToken}` } });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to load your orders.");
       setOrders(data.orders || []);
     } else if (["downloads", "audiobooks"].includes(section)) {
-      const response = await fetch("/api/account/library", { headers: { Authorization: `Bearer ${accessToken}` } });
+      const response = await apiFetch("/api/account/library", { headers: { Authorization: `Bearer ${accessToken}` } });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to load your library.");
       const items = data.items || [];
@@ -98,7 +99,7 @@ export default function CustomerDashboard() {
       else setCatalogRecords(data.records || []);
     } else if (menus.find((item) => item.id === section)?.recordModule) {
       const recordModule = menus.find((item) => item.id === section)!.recordModule;
-      const response = await fetch(`/api/account/records?module=${recordModule}`, { headers: { Authorization: `Bearer ${accessToken}` } });
+      const response = await apiFetch(`/api/account/records?module=${recordModule}`, { headers: { Authorization: `Bearer ${accessToken}` } });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to load this section.");
       setRecords(data.records || []);
@@ -107,32 +108,31 @@ export default function CustomerDashboard() {
 
   useEffect(() => {
     let mounted = true;
-    supabaseBrowser.auth.getSession().then(async ({ data }) => {
+    bookstoreAuth.auth.getSession().then(async ({ data }) => {
       if (!mounted) return;
-      if (!data.session) { router.replace("/account"); return; }
+      if (!data.session) { router.replace("/account?next=/account/dashboard"); return; }
       setEmail(data.session.user.email || "");
       setName(data.session.user.user_metadata?.full_name || "");
       try { await load("dashboard", data.session.access_token); }
       catch (error) { setMessage(error instanceof Error ? error.message : "Your account could not be loaded."); }
       finally { if (mounted) setLoading(false); }
     });
-    const { data: auth } = supabaseBrowser.auth.onAuthStateChange((_event, session) => {
-      if (!session) router.replace("/account");
+    const { data: auth } = bookstoreAuth.auth.onAuthStateChange((_event, session) => {
+      if (!session) router.replace("/account?next=/account/dashboard");
     });
     return () => { mounted = false; auth.subscription.unsubscribe(); };
   }, [load, router]);
 
   useEffect(() => {
     let stopped = false;
-    let channel: ReturnType<typeof supabaseBrowser.channel> | null = null;
-    void supabaseBrowser.auth.getSession().then(({ data }) => {
+    const refresh = async () => {
+      const { data } = await bookstoreAuth.auth.getSession();
       if (stopped || !data.session) return;
-      channel = supabaseBrowser.channel(`reader-dashboard-${data.session.user.id}`)
-        .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => { void load(active, data.session!.access_token); })
-        .on("postgres_changes", { event: "*", schema: "public", table: "entitlements" }, () => { void load(active, data.session!.access_token); })
-        .subscribe();
-    });
-    return () => { stopped = true; if (channel) void supabaseBrowser.removeChannel(channel); };
+      try { await load(active, data.session.access_token); }
+      catch (error) { setMessage(error instanceof Error ? error.message : "Your reader space could not refresh."); }
+    };
+    const timer = window.setInterval(() => { void refresh(); }, 30000);
+    return () => { stopped = true; window.clearInterval(timer); };
   }, [active, load]);
 
   useEffect(() => {
@@ -164,7 +164,7 @@ export default function CustomerDashboard() {
     try {
       const accessToken = await token();
       const dataFields = active === "addresses" ? address : {};
-      const response = await fetch("/api/account/records", { method: editingRecord ? "PATCH" : "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ module, title: title.trim(), data: dataFields, ...(editingRecord ? { id: editingRecord } : {}) }) });
+      const response = await apiFetch("/api/account/records", { method: editingRecord ? "PATCH" : "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ module, title: title.trim(), data: dataFields, ...(editingRecord ? { id: editingRecord } : {}) }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not save this item.");
       setTitle(""); setEditingRecord(null); setAddress({ phone: "", line1: "", line2: "", city: "", state: "", postalCode: "", country: "" }); await load(active, accessToken); setMessage(editingRecord ? "Your changes were saved." : "Saved to your account.");
@@ -175,7 +175,7 @@ export default function CustomerDashboard() {
     setBusy(true); setMessage("");
     try {
       const accessToken = await token();
-      const response = await fetch("/api/account/records", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ module: "wishlist", title: product.title, data: { slug: product.slug } }) });
+      const response = await apiFetch("/api/account/records", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ module: "wishlist", title: product.title, data: { slug: product.slug } }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not save this book.");
       setActive("wishlist"); await load("wishlist", accessToken); setMessage("Book saved to your wishlist.");
@@ -186,7 +186,7 @@ export default function CustomerDashboard() {
     setBusy(true); setMessage("");
     try {
       const accessToken = await token();
-      const response = await fetch("/api/account/records", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ module: "notifications", title: "Notification preferences", data: { emailOrderUpdates } }) });
+      const response = await apiFetch("/api/account/records", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ module: "notifications", title: "Notification preferences", data: { emailOrderUpdates } }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not save alert preferences.");
       await load("notifications", accessToken); setMessage("Email notification preference saved.");
@@ -197,7 +197,7 @@ export default function CustomerDashboard() {
     setBusy(true);
     try {
       const accessToken = await token();
-      const response = await fetch("/api/account/records", { method: "DELETE", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ id }) });
+      const response = await apiFetch("/api/account/records", { method: "DELETE", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ id }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not remove this item.");
       setRecords((items) => items.filter((item) => item.id !== id)); setMessage("Removed from your account.");
@@ -208,7 +208,7 @@ export default function CustomerDashboard() {
     setBusy(true); setMessage("");
     try {
       const accessToken = await token();
-      const response = await fetch(`/api/library/${item.productId}`, { headers: { Authorization: `Bearer ${accessToken}` } });
+      const response = await apiFetch(`/api/library/${item.productId}`, { headers: { Authorization: `Bearer ${accessToken}` } });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not open this digital purchase.");
       setLibrary((currentItems) => currentItems.map((entry) => entry.id === item.id ? { ...entry, signedUrl: data.url } : entry));
@@ -221,11 +221,11 @@ export default function CustomerDashboard() {
   }
   async function saveProfile(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setMessage("");
-    const { error } = await supabaseBrowser.auth.updateUser({ data: { full_name: name.trim() } });
+    const { error } = await bookstoreAuth.auth.updateUser({ data: { full_name: name.trim() } });
     if (error) setMessage(error.message); else setMessage("Your profile has been updated.");
     setBusy(false);
   }
-  async function signOut() { await supabaseBrowser.auth.signOut(); router.replace("/account"); }
+  async function signOut() { await bookstoreAuth.auth.signOut(); router.replace("/account"); }
 
   return <main className="reader-workspace">
     <aside className="reader-sidebar">

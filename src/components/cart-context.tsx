@@ -6,7 +6,7 @@ const CartContext=createContext<CartContextValue|null>(null);
 export function CartProvider({children}:{children:React.ReactNode}){
  const [items,setItems]=useState<CartLine[]>([]);
  const [ready,setReady]=useState(false);
- useEffect(()=>{try{const saved=localStorage.getItem("gerardine-cart");if(saved){const parsed=JSON.parse(saved);if(Array.isArray(parsed))setItems(parsed.filter(x=>typeof x.slug==="string"&&Number.isInteger(x.quantity)&&x.quantity>0));}}catch{}setReady(true)},[]);
+ useEffect(()=>{try{const saved=localStorage.getItem("gerardine-cart");if(saved){const parsed=JSON.parse(saved);if(Array.isArray(parsed))setItems(parsed.filter(x=>typeof x.slug==="string"&&!x.slug.toLowerCase().endsWith("-ngn")&&Number.isInteger(x.quantity)&&x.quantity>0));}}catch{}setReady(true)},[]);
  useEffect(()=>{if(ready)localStorage.setItem("gerardine-cart",JSON.stringify(items))},[items,ready]);
  const add=useCallback((slug:string)=>setItems(old=>{const found=old.find(x=>x.slug===slug);return found?old.map(x=>x.slug===slug?{...x,quantity:Math.min(5,x.quantity+1)}:x):[...old,{slug,quantity:1}]}),[]);
  const remove=useCallback((slug:string)=>setItems(old=>old.filter(x=>x.slug!==slug)),[]);
