@@ -10,7 +10,16 @@ export const dynamic = "force-dynamic";
 type CatalogProduct = { id?: string; slug: string; title: string; format: string; price: number | string; description: string | null; inventory_quantity: number | null; is_active?: boolean };
 
 export default async function Home() {
-  const { products: rows } = await laravelGet<{ products: CatalogProduct[] }>("catalog");
+  let rows: CatalogProduct[] = [];
+  let catalogUnavailable = false;
+  try {
+    const catalog = await laravelGet<{ products?: CatalogProduct[] }>("catalog");
+    rows = catalog.products || [];
+  } catch (error) {
+    // Keep the storefront landing page available while the API is being deployed or recovered.
+    catalogUnavailable = true;
+    console.error("The home page catalogue could not be loaded.", error);
+  }
   const products = (rows || []).filter((p) => p.format !== "program").map((p) => ({ ...p, format: p.format === "ebook" ? "eBook" : p.format === "audiobook" ? "Audiobook" : p.format, description: p.description || "A book for your reading journey.", tag: p.format === "ebook" ? "Instant access" : p.format === "audiobook" ? "Audio edition" : "Printed edition", physical: p.format === "paperback" || p.format === "hardcover" }));
 
   return <>
@@ -18,7 +27,7 @@ export default async function Home() {
 
     <section className="intro-section section-pad"><div className="container home-author-intro"><FadeIn><span className="eyebrow">MEET THE AUTHOR</span><h2>Who am I?</h2><p className="lead">I’m Gerardine E. Obiegbu-Achoronye, an inspirational author and faith-based storyteller.</p><p>Through personal testimony and biblical wisdom, I write to uplift readers, encourage reflection and help people recognize God’s voice in their own journey. <em>The Pilgrim’s Journey</em> is the first in a series of heartfelt works about faith, purpose and transformation.</p><Link href="/about" className="text-link">Read Gerardine’s story →</Link></FadeIn><div className="author-intro-side"><Image className="author-intro-photo" src="/images/gerardine-author.jpg" alt="Gerardine E. Obiegbu-Achoronye" width={700} height={880}/></div></div></section>
 
-    <section className="editions-section section-pad"><div className="container"><div className="section-heading"><FadeIn><span className="eyebrow">FIND YOUR FORMAT</span><h2>Choose how you<br/><em>experience the story.</em></h2></FadeIn><Link className="text-link desktop-link" href="/books">View all editions</Link></div><div className="product-grid">{products.map((p, index) => <ProductCard key={`${p.slug || p.id || p.title}-${index}`} product={p}/>)}</div>{!products.length && <p className="reader-empty">New editions will appear here when they are added to the catalogue.</p>}<div className="mobile-center"><Link className="text-link" href="/books">Explore all editions</Link></div></div></section>
+    <section className="editions-section section-pad"><div className="container"><div className="section-heading"><FadeIn><span className="eyebrow">FIND YOUR FORMAT</span><h2>Choose how you<br/><em>experience the story.</em></h2></FadeIn><Link className="text-link desktop-link" href="/books">View all editions</Link></div><div className="product-grid">{products.map((p, index) => <ProductCard key={`${p.slug || p.id || p.title}-${index}`} product={p}/>)}</div>{!products.length && <p className="reader-empty">{catalogUnavailable ? "Our catalogue is temporarily unavailable. Please check back shortly." : "New editions will appear here when they are added to the catalogue."}</p>}<div className="mobile-center"><Link className="text-link" href="/books">Explore all editions</Link></div></div></section>
 
     <section className="section-pad"><div className="container campaign-story"><FadeIn className="campaign-art"><div className="campaign-landscape" role="img" aria-label="A quiet mountain landscape at sunrise, reflecting the themes of faith and hope"/></FadeIn><FadeIn className="campaign-copy" delay={0.12}><span className="eyebrow">THE HEART OF THE JOURNEY</span><h2>Discover God<br/><em>in the detours.</em></h2><p className="lead">This book reflects the sacred space between spiritual struggle and breakthrough. For anyone in a waiting season or feeling spiritually dry, these pages gently point back to the quiet presence of God.</p><blockquote>“You make known to me the path of life; in Your presence there is fullness of joy.” <span>— Psalm 16:11</span></blockquote><Link href="/books" className="text-link">Find your edition</Link></FadeIn></div></section>
 
