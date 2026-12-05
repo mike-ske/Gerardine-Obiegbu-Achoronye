@@ -2,15 +2,62 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import FadeIn from "@/components/fade-in";
 
-export const metadata: Metadata = { title: "Book a publishing consultation", description: "Arrange a conversation about your book, publishing journey, editing, design, formatting or marketing." };
+export const metadata: Metadata = {
+  title: "Book a call with Gerardine",
+  description: "Book a conversation about mentoring, life purpose coaching or prayer.",
+};
 
 export default function ContactPage() {
   const bookingUrl = process.env.NEXT_PUBLIC_BOOKING_URL;
   return <>
-    <section className="page-hero booking-hero"><div className="container"><span className="eyebrow">SCHEDULE A CONSULTATION</span><h1>Let’s talk about<br/><em>your next chapter.</em></h1><p>Meet with a publishing specialist to explore your manuscript, publishing goals and the right next steps.</p><a className="button button-dark" href="#schedule">Choose a time</a></div></section>
-    <section className="section-pad"><div className="container contact-grid consultation-intro"><FadeIn><span className="eyebrow">PUBLISHING SUPPORT, WITH PURPOSE</span><h2>Your story deserves<br/><em>a thoughtful plan.</em></h2><p className="lead">Whether you are looking for a book coach to guide your self-publishing journey or a publishing consultant to review your manuscript, tell us what you are working on and where you would like support.</p><p>Our publishing services include editing, book design and formatting, publishing guidance and marketing support. We will use your first conversation to understand your book and the help you need.</p><div className="contact-note"><span>01</span><div><b>Already spoken with a consultant?</b><p>Schedule a follow-up conversation.</p></div></div><div className="contact-note"><span>02</span><div><b>New to Gerardine Bookstore?</b><p>Book an introductory book analysis conversation.</p></div></div>{bookingUrl ? <a className="button button-gold" href="#schedule">Choose a time on our calendar</a> : <p className="muted">The Calendly calendar will appear below when its event URL is configured.</p>}</FadeIn><FadeIn className="consultation-art" delay={0.1}><div className="publishing-workspace-photo" role="img" aria-label="A writer reviewing printed pages and planning a manuscript at a desk"/><span className="consultation-art-caption">MANUSCRIPT · EDITING · PUBLISHING</span></FadeIn></div></section>
-    <section className="section-pad consultation-form-section" id="schedule"><div className="container calendly-panel"><FadeIn><span className="eyebrow">BOOK A TIME</span><h2>Choose a time<br/><em>that works for you.</em></h2><p className="lead">Use the calendar to schedule a publishing consultation with Gerardine’s team.</p>{bookingUrl ? <iframe title="Schedule a publishing consultation" src={`${bookingUrl}${bookingUrl.includes("?") ? "&" : "?"}embed_type=Inline&hide_event_type_details=1`} className="calendly-embed" /> : <div className="calendly-placeholder"><p>The booking calendar will appear here once the Calendly event link is configured.</p><p>For now, email <a href="mailto:gachoronye@gmail.com?subject=Publishing%20consultation">gachoronye@gmail.com</a> to arrange a time.</p></div>}</FadeIn></div></section>
-    <section className="section-pad"><div className="container"><FadeIn><div className="discovery-copy"><span className="eyebrow">A STORY OF FAITH AND HOPE</span><h2 className="consultation-heading">Here’s what readers <em>will discover.</em></h2><div className="discovery-grid"><article><h3>Authentic Testimony</h3><p>Gerardine shares her raw, real journey with honesty and hope.</p></article><article><h3>Faith for the Waiting Season</h3><p>Gain biblical wisdom for trusting God’s timing and embracing surrender.</p></article><article><h3>Spiritual Encouragement</h3><p>Daily encouragement for those struggling with purpose, identity, or faith.</p></article><article><h3>Holy Spirit Insights</h3><p>Understand the role of the Holy Spirit in guiding and transforming lives.</p></article></div></div></FadeIn></div></section>
-    <section className="consultation-resources section-pad"><div className="container"><FadeIn><span className="eyebrow">EXPLORE WHILE YOU WAIT</span><h2 className="consultation-heading">Not ready to collaborate<br/><em>just yet?</em></h2><p className="lead">Take a little time with the book and follow along with Gerardine’s updates.</p><div className="resource-grid"><Link href="/books" className="resource-card"><b>Explore the book</b><span>Read about the editions and choose a format.</span><span className="text-link">Visit the bookstore →</span></Link><a href="https://www.youtube.com/results?search_query=Gerardine+Obiegbu-Achoronye" target="_blank" rel="noopener noreferrer" className="resource-card"><b>Find Gerardine on YouTube</b><span>Search for author interviews and videos about The Pilgrim’s Journey.</span><span className="text-link">Search YouTube →</span></a><a href="https://www.facebook.com/share/156Wac1wHjJ/" target="_blank" rel="noopener noreferrer" className="resource-card"><b>Join the Facebook community</b><span>Follow Gerardine’s author updates and join the conversation.</span><span className="text-link">Visit Facebook →</span></a><a href="mailto:gachoronye@gmail.com?subject=Blog%20and%20publishing%20resources" className="resource-card"><b>Ask for blog and publishing resources</b><span>Request reading and publishing resources while Gerardine’s blog is being prepared.</span><span className="text-link">Email Gerardine →</span></a></div></FadeIn></div></section>
+    <section className="page-hero booking-hero">
+      <div className="container">
+        <span className="eyebrow">LET’S CONNECT</span>
+        <h1>A conversation for<br/><em>your next step.</em></h1>
+        <p>Book a call with Gerardine for personal mentoring, life purpose coaching or prayer and spiritual encouragement.</p>
+        <a className="button button-dark" href="#schedule">Book a call</a>
+      </div>
+    </section>
+    <section className="section-pad">
+      <div className="container contact-grid consultation-intro">
+        <FadeIn>
+          <span className="eyebrow">HOW CAN WE SUPPORT YOU?</span>
+          <h2>Let’s focus on<br/><em>what matters to you.</em></h2>
+          <p className="lead">Choose the kind of conversation that best reflects what you need right now. Your call is a space to be heard, encouraged and supported.</p>
+          <div className="contact-note"><span>01</span><div><b>Mentoring</b><p>Talk through a personal, spiritual or life decision with thoughtful guidance and encouragement.</p></div></div>
+          <div className="contact-note"><span>02</span><div><b>Life Purpose Coaching</b><p>Explore your gifts, direction and next steps as you seek clarity about your purpose.</p></div></div>
+          <div className="contact-note"><span>03</span><div><b>Prayer</b><p>Arrange a conversation centred on prayer, faith and spiritual encouragement.</p></div></div>
+          <a className="button button-gold" href="#schedule">Choose a time</a>
+        </FadeIn>
+        <FadeIn className="consultation-art" delay={0.1}>
+          <div className="publishing-workspace-photo" role="img" aria-label="A peaceful, welcoming space for reflection and conversation"/>
+          <span className="consultation-art-caption">MENTORING · PURPOSE · PRAYER</span>
+        </FadeIn>
+      </div>
+    </section>
+    <section className="section-pad consultation-form-section" id="schedule">
+      <div className="container calendly-panel">
+        <FadeIn>
+          <span className="eyebrow">BOOK YOUR CONVERSATION</span>
+          <h2>Choose a time<br/><em>that works for you.</em></h2>
+          <p className="lead">Use the calendar below to request a call with Gerardine about mentoring, life purpose coaching or prayer.</p>
+          {bookingUrl ? <iframe title="Schedule a call with Gerardine" src={`${bookingUrl}${bookingUrl.includes("?") ? "&" : "?"}embed_type=Inline&hide_event_type_details=1`} className="calendly-embed" /> : <div className="calendly-placeholder"><p>The booking calendar will appear here once the calendar event link is configured.</p><p>For now, email <a href="mailto:gachoronye@gmail.com?subject=Book%20a%20call%20with%20Gerardine">gachoronye@gmail.com</a> to arrange a conversation.</p></div>}
+        </FadeIn>
+      </div>
+    </section>
+    <section className="section-pad consultation-resources">
+      <div className="container">
+        <FadeIn>
+          <span className="eyebrow">STAY CONNECTED</span>
+          <h2 className="consultation-heading">Continue the<br/><em>journey with Gerardine.</em></h2>
+          <p className="lead">Explore her book and follow along for more faith, hope and encouragement.</p>
+          <div className="resource-grid">
+            <Link href="/books" className="resource-card"><b>Explore The Pilgrim’s Journey</b><span>Discover the book and available editions.</span><span className="text-link">Visit the bookstore →</span></Link>
+            <a href="https://www.youtube.com/results?search_query=Gerardine+Obiegbu-Achoronye" target="_blank" rel="noopener noreferrer" className="resource-card"><b>Find Gerardine on YouTube</b><span>Explore videos and conversations about faith and life.</span><span className="text-link">Search YouTube →</span></a>
+            <a href="https://www.facebook.com/share/156Wac1wHjJ/" target="_blank" rel="noopener noreferrer" className="resource-card"><b>Join the Facebook community</b><span>Follow Gerardine’s updates and join the conversation.</span><span className="text-link">Visit Facebook →</span></a>
+          </div>
+        </FadeIn>
+      </div>
+    </section>
   </>;
 }
