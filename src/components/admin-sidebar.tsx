@@ -35,11 +35,34 @@ export default function AdminSidebar() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [email, setEmail] = useState("");
 
   useEffect(() => {
     bookstoreAuth.auth.getSession().then(({ data }) => setEmail(data.session?.user.email || "Administrator"));
   }, []);
+
+  useEffect(() => {
+    try {
+      setCollapsed(window.localStorage.getItem("admin-sidebar-collapsed") === "true");
+    } catch {
+      // Keep the expanded sidebar if browser storage is unavailable.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileOpen(false);
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [mobileOpen]);
 
   async function signOut() {
     try { await bookstoreAuth.auth.signOut(); }
@@ -53,11 +76,22 @@ export default function AdminSidebar() {
     return searchParams.get("section") === new URLSearchParams(query).get("section");
   }
 
-  return <><aside className={`admin-sidebar${mobileOpen ? " is-open" : ""}`}>
-    <Link href="/admin" className="admin-brand" onClick={() => setMobileOpen(false)}><Image src="/images/gerardine-dove-logo.jpeg" alt="" width={42} height={42}/><span><b>GERARDINE</b><small>BOOKSTORE ADMIN</small></span></Link>
-    <button className="admin-mobile-menu-toggle" type="button" aria-expanded={mobileOpen} onClick={() => setMobileOpen((open) => !open)}><Icon name={mobileOpen ? "close" : "menu"} size={17}/>{mobileOpen ? "Close menu" : "Management menu"}</button>
+  function toggleCollapsed() {
+    setCollapsed((current) => {
+      const next = !current;
+      try { window.localStorage.setItem("admin-sidebar-collapsed", String(next)); } catch { /* Current-session toggle still works. */ }
+      return next;
+    });
+  }
+
+  return <><aside className={`admin-sidebar${mobileOpen ? " is-open" : ""}${collapsed ? " is-collapsed" : ""}`}>
+    <div className="admin-sidebar-head">
+      <Link href="/admin" className="admin-brand" onClick={() => setMobileOpen(false)}><Image src="/images/gerardine-dove-logo.jpeg" alt="" width={42} height={42}/><span><b>GERARDINE</b><small>BOOKSTORE ADMIN</small></span></Link>
+      <button className="admin-sidebar-collapse-toggle" type="button" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={toggleCollapsed}><Icon name={collapsed ? "sidebar-open" : "sidebar-close"} size={18}/></button>
+      <button className="admin-mobile-menu-toggle" type="button" aria-label={mobileOpen ? "Close management menu" : "Open management menu"} aria-controls="admin-management-menu" aria-expanded={mobileOpen} onClick={() => setMobileOpen((open) => !open)}><Icon name="menu" size={18}/><span>Menu</span></button>
+    </div>
     {mobileOpen && <button type="button" className="admin-mobile-backdrop" aria-label="Close management menu" onClick={() => setMobileOpen(false)} />}
-    <nav className="admin-module-links" aria-label="Admin sections">{groups.map((group) => <div className="admin-nav-group" key={group}><span className="admin-side-label">{group}</span>{sections.filter((item) => item.group === group).map((item) => <Link href={item.href} key={item.label} className={isActive(item.href) ? "active" : ""} aria-current={isActive(item.href) ? "page" : undefined} onClick={() => setMobileOpen(false)}><Icon name={item.icon} size={16}/><span>{item.label}</span></Link>)}</div>)}</nav>
-    <div className="admin-sidebar-bottom"><span>Signed in as {email || "administrator"}</span><small>Administrator access is protected.</small><button type="button" className="admin-signout" onClick={signOut}>Sign out</button></div>
+    <nav id="admin-management-menu" className="admin-module-links" aria-label="Admin sections"><div className="admin-mobile-drawer-head"><div><span>BOOKSTORE ADMIN</span><b>Management menu</b></div><button type="button" className="admin-mobile-drawer-close" aria-label="Close management menu" onClick={() => setMobileOpen(false)}><Icon name="close" size={19}/></button></div>{groups.map((group) => <div className="admin-nav-group" key={group}><span className="admin-side-label">{group}</span>{sections.filter((item) => item.group === group).map((item) => <Link href={item.href} key={item.label} data-tooltip={item.label} className={isActive(item.href) ? "active" : ""} aria-label={item.label} aria-current={isActive(item.href) ? "page" : undefined} onClick={() => setMobileOpen(false)}><Icon name={item.icon} size={16}/><span>{item.label}</span></Link>)}</div>)}</nav>
+    <div className="admin-sidebar-bottom"><span>Signed in as {email || "administrator"}</span><small>Administrator access is protected.</small><button type="button" className="admin-signout" aria-label="Sign out" title="Sign out" onClick={signOut}><Icon name="logout" size={16}/><span>Sign out</span></button></div>
   </aside></>;
 }
