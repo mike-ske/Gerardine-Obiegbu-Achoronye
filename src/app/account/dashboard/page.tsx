@@ -51,6 +51,7 @@ export default function CustomerDashboard() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [active, setActive] = useState("dashboard");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderFilter, setOrderFilter] = useState("all");
   const [library, setLibrary] = useState<{ id: string; productId: string; title: string; format: string; accessType: string; available: boolean; signedUrl?: string }[]>([]);
@@ -163,6 +164,7 @@ export default function CustomerDashboard() {
   }, [active, load, token]);
 
   async function selectSection(id: string) {
+    setMobileMenuOpen(false);
     setActive(id);
     setRecords([]);
     setTitle(""); setEditingRecord(null); setAddress({ phone: "", line1: "", line2: "", city: "", state: "", postalCode: "", country: "" });
@@ -255,14 +257,15 @@ export default function CustomerDashboard() {
   async function signOut() { await bookstoreAuth.auth.signOut(); router.replace("/account"); }
 
   return <main className="reader-workspace">
-    <aside className="reader-sidebar">
+    {mobileMenuOpen && <button type="button" className="reader-mobile-backdrop" aria-label="Close account menu" onClick={() => setMobileMenuOpen(false)} />}
+    <aside id="reader-account-menu" className={`reader-sidebar${mobileMenuOpen ? " is-open" : ""}`}>
       <Link href="/" className="reader-brand"><Image src="/images/gerardine-dove-logo.jpeg" alt="" width={42} height={42}/><span><b>GERARDINE</b><small>READER SPACE</small></span></Link>
       <div className="reader-account"><span className="reader-avatar">{(name || email || "R").slice(0, 1).toUpperCase()}</span><span><b>{name || "Reader account"}</b><small>{email}</small></span></div>
       {(["Overview", "Discover", "My purchases", "My library", "Account"] as const).map((group) => <div className="reader-nav-group" key={group}><span className="reader-group-label">{group}</span>{menus.filter((item) => item.group === group).map((item) => <button type="button" key={item.id} className={active === item.id ? "active" : ""} onClick={() => selectSection(item.id)}><Icon name={readerMenuIcon(item.id)} size={16}/><span>{item.label}</span></button>)}</div>)}
       <button className="reader-signout" type="button" onClick={signOut}>Sign out</button>
     </aside>
     <section className="reader-main">
-      <header className="reader-topbar"><div><span className="admin-top-eyebrow">GERARDINE BOOKSTORE</span><h1>{current.label}</h1></div><Link href="/books" className="button button-gold">Browse catalogue</Link></header>
+      <header className="reader-topbar"><div className="reader-topbar-heading"><button type="button" className="reader-menu-toggle" aria-expanded={mobileMenuOpen} aria-controls="reader-account-menu" onClick={() => setMobileMenuOpen((open) => !open)}><Icon name={mobileMenuOpen ? "close" : "menu"} size={17}/><span>{mobileMenuOpen ? "Close menu" : "Account menu"}</span></button><span className="admin-top-eyebrow">GERARDINE BOOKSTORE</span><h1>{current.label}</h1></div><Link href="/books" className="button button-gold">Browse catalogue</Link></header>
       <p className="reader-description">{current.description}</p>
       {message && <p role="status" className="admin-feedback">{message}</p>}
       {loading ? <p className="reader-empty">Loading your reader space…</p> : active === "dashboard" ? <>
