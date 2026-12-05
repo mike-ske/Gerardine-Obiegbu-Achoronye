@@ -30,7 +30,7 @@ export default function ContactPage() {
           <a className="button button-gold" href="#schedule">Choose a time</a>
         </FadeIn>
         <FadeIn className="consultation-art" delay={0.1}>
-          <div className="publishing-workspace-photo" role="img" aria-label="A peaceful, welcoming space for reflection and conversation"/>
+          <div className="mentoring-conversation-photo" role="img" aria-label="A peaceful, welcoming space for reflection and conversation"/>
           <span className="consultation-art-caption">MENTORING · PURPOSE · PRAYER</span>
         </FadeIn>
       </div>
