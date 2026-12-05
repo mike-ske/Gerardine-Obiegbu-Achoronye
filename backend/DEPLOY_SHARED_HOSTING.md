@@ -26,7 +26,7 @@ The Laravel API is configured by `.env`; the same source runs locally with the l
    php artisan config:cache
    ```
 
-   Seed only a fresh catalogue database. The seeder creates roles and catalogue rows. To create the first administrator, set `ADMIN_EMAIL` and a unique `ADMIN_PASSWORD` in the server `.env` before seeding. Remove `ADMIN_PASSWORD` from `.env` immediately afterward and clear/rebuild the config cache.
+   `DatabaseSeeder` is safe to re-run: it upserts the catalogue editions, integrated learning programs, roles, and permissions. It also installs the included private eBook/audio assets. Run it after migrations if `/api/v1/catalog` returns an empty product list. To create the first administrator, set `ADMIN_EMAIL` and a unique `ADMIN_PASSWORD` in the server `.env` before seeding. Remove `ADMIN_PASSWORD` from `.env` immediately afterward and clear/rebuild the config cache.
 7. Ensure `storage/` and `bootstrap/cache/` are writable by the PHP process. The supplied shared-hosting config uses file cache/sessions, synchronous jobs, and private local storage, so Redis and S3 are not required for the API to boot.
 8. Verify `https://admin.allocationrefundsprogram.com/up` and `https://admin.allocationrefundsprogram.com/api/v1/health`. Set the Vercel project's `LARAVEL_API_URL` to `https://admin.allocationrefundsprogram.com` and `NEXT_PUBLIC_SITE_URL` to `https://gerardine-obiegbu-achoronye.vercel.app`; the frontend has the API production fallback and uses `127.0.0.1:8000` locally. Redeploy Vercel after setting its environment variables.
 

@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import ProductCard from "@/components/product-card";
 import FadeIn from "@/components/fade-in";
-import { laravelGet } from "@/lib/laravel-server";
+import { laravelGetAllCatalog } from "@/lib/laravel-server";
 import Icon from "@/components/icon";
 
 export const dynamic = "force-dynamic";
@@ -13,8 +13,7 @@ export default async function Home() {
   let rows: CatalogProduct[] = [];
   let catalogUnavailable = false;
   try {
-    const catalog = await laravelGet<{ products?: CatalogProduct[] }>("catalog");
-    rows = catalog.products || [];
+    rows = await laravelGetAllCatalog<CatalogProduct>();
   } catch (error) {
     // Keep the storefront landing page available while the API is being deployed or recovered.
     catalogUnavailable = true;

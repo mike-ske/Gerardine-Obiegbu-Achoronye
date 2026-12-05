@@ -10,7 +10,9 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const base = getLaravelApiUrl();
 
   const target = new URL(`/api/v1/${path.map(encodeURIComponent).join("/")}${request.nextUrl.search}`, base);
-  const headers = new Headers({ accept: request.headers.get("accept") || "application/json" });
+  // Laravel must treat every BFF request as an API request. Browser Accept headers
+  // may prefer text/html, which can make auth middleware redirect to a missing route.
+  const headers = new Headers({ accept: "application/json" });
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
   for (const name of ["x-paystack-signature", "x-request-id"]) {

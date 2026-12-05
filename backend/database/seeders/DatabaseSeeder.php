@@ -39,8 +39,8 @@ class DatabaseSeeder extends Seeder
 
         $this->call(IntegratedLearningProgramSeeder::class);
         $this->call(PrintBooksSeeder::class);
-        if (app()->environment('local')) {
-            $this->call(DigitalBooksSeeder::class);
-        }
+        // Digital editions are part of the live catalogue too; keep local and
+        // production databases in sync and install their private assets on seed.
+        $this->call(DigitalBooksSeeder::class);
     }
 }
