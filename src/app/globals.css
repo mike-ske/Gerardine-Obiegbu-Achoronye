@@ -898,3 +898,11 @@ img,video,canvas,svg{max-width:100%}
   .author-profile-photo { min-height: 450px; padding: 18px; }
   .author-profile-photo .author-photo { height: 400px; max-width: 100%; }
 }
+
+
+.mentoring-conversation-photo {
+  width:100%; min-height:420px; border-radius:18px;
+  background:radial-gradient(ellipse at 72% 24%,#e7d5ad 0,transparent 34%),
+    linear-gradient(145deg,#e8eff0 0%,#d8e5e5 48%,#b8c9c4 100%);
+}
+@media(max-width:760px){.mentoring-conversation-photo{min-height:300px}}
