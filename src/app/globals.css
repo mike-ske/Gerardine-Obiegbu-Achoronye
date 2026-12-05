@@ -823,3 +823,62 @@ img,video,canvas,svg{max-width:100%}
 .secure-auth-card{box-shadow:none!important}
 .admin-auth-card{box-shadow:none!important}
 .account-auth-card,.secure-auth-page,.admin-auth-wrap{box-shadow:none!important}
+
+
+/* Mobile account and admin navigation: real left-side drawers, not stacked menus. */
+@media (max-width: 850px) {
+  .admin-sidebar { position:relative; z-index:80; }
+  .admin-sidebar .admin-mobile-backdrop {
+    display:block; position:fixed; inset:0; z-index:89; width:100%; height:100%;
+    border:0; background:rgba(9,25,40,.48); cursor:pointer;
+  }
+  .admin-sidebar .admin-module-links {
+    position:fixed; z-index:90; top:0; bottom:0; left:0;
+    width:min(86vw,340px); max-width:340px; height:100dvh; max-height:100dvh;
+    padding:18px 14px 24px; overflow-y:auto; overflow-x:hidden;
+    display:grid; align-content:start; grid-template-columns:minmax(0,1fr);
+    background:#fff; box-shadow:16px 0 42px rgba(12,35,55,.18);
+    transform:translateX(-105%); visibility:hidden;
+    transition:transform .24s ease,visibility .24s ease;
+  }
+  .admin-sidebar.is-open .admin-module-links {
+    display:grid; transform:translateX(0); visibility:visible;
+  }
+  .admin-sidebar .admin-nav-group { grid-template-columns:minmax(0,1fr); }
+  .admin-sidebar .admin-nav-group .admin-side-label { grid-column:1; }
+  .admin-sidebar .admin-module-links a { min-height:42px; padding:10px 12px; font-size:13px; }
+}
+@media (max-width: 700px) {
+  .reader-workspace { grid-template-columns:minmax(0,1fr); }
+  .reader-sidebar {
+    position:fixed; z-index:95; top:0; bottom:0; left:0;
+    width:min(86vw,340px); max-width:340px; height:100dvh; min-height:0;
+    padding:18px 14px 24px; overflow-y:auto; overflow-x:hidden;
+    background:#fff; box-shadow:16px 0 42px rgba(12,35,55,.18);
+    transform:translateX(-105%); visibility:hidden;
+    transition:transform .24s ease,visibility .24s ease;
+  }
+  .reader-sidebar.is-open { transform:translateX(0); visibility:visible; }
+  .reader-mobile-backdrop {
+    display:block; position:fixed; inset:0; z-index:94; width:100%; height:100%;
+    border:0; background:rgba(9,25,40,.48);
+  }
+  .reader-nav-group { grid-template-columns:minmax(0,1fr); }
+  .reader-nav-group button { min-height:44px; padding:10px 12px; font-size:13px; }
+  .reader-topbar { align-items:flex-start; justify-content:space-between; }
+  .reader-topbar-heading { display:grid; gap:4px; min-width:0; }
+  .reader-menu-toggle {
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    width:max-content; min-height:42px; margin:0 0 8px; padding:9px 12px;
+    border:1px solid #d9e2e8; border-radius:9px; background:#fff;
+    color:#173b58; font-size:12px; font-weight:800; cursor:pointer;
+  }
+}
+@media (min-width: 701px) { .reader-menu-toggle,.reader-mobile-backdrop { display:none; } }
+
+/* Authentication pages intentionally use flat surfaces without decorative shadows. */
+.secure-auth-page { background:#fff !important; }
+.secure-auth-card,.admin-auth-card,.account-auth-card,.account-auth-card .auth-card,
+.secure-auth-form,.auth-carousel,.auth-carousel-slide,.secure-auth-visual,
+.secure-auth-brand img { box-shadow:none !important; }
+.secure-auth-card { border:1px solid #e6e8e9; }
