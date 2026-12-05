@@ -794,3 +794,32 @@ img,video,canvas,svg{max-width:100%}
   .faq-hero{background-image:linear-gradient(180deg,rgba(234,245,252,.93) 0%,rgba(234,245,252,.8) 50%,rgba(234,245,252,.35) 100%),url("https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=1200&q=85")}
   .booking-hero{background-image:linear-gradient(180deg,rgba(234,245,252,.93) 0%,rgba(234,245,252,.8) 50%,rgba(234,245,252,.35) 100%),url("https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1200&q=85")}
 }
+
+
+/* Final mobile navigation and clean authentication surfaces */
+@media(max-width:480px){
+  .admin-shell,.reader-workspace{grid-template-columns:minmax(0,1fr);width:100%;min-width:0}
+  .admin-sidebar,.reader-sidebar{width:100%;min-width:0;max-width:100%;padding:10px;overflow:hidden}
+  .admin-sidebar .admin-brand,.reader-brand{max-width:100%;min-width:0;overflow-wrap:anywhere}
+  .admin-sidebar .admin-module-links{width:100%;min-width:0;max-width:100%;max-height:42svh;overflow-y:auto;overflow-x:hidden}
+  .admin-sidebar .admin-nav-group{grid-template-columns:minmax(0,1fr)}
+  .admin-sidebar .admin-nav-group .admin-side-label{grid-column:1}
+  .admin-sidebar .admin-module-links a{min-width:0;width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+  .admin-sidebar .admin-sidebar-bottom{min-width:0;flex-wrap:wrap}
+  .admin-sidebar .admin-sidebar-bottom span{max-width:calc(100vw - 110px)}
+  .reader-sidebar{min-height:0;gap:8px}
+  .reader-nav-group{grid-template-columns:minmax(0,1fr);min-width:0}
+  .reader-nav-group button,.reader-signout{width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.35;padding:10px}
+  .reader-main,.admin-main{width:100%;min-width:0;padding-left:10px;padding-right:10px}
+}
+@media(max-width:360px){
+  .admin-sidebar .admin-mobile-menu-toggle{min-height:44px;font-size:12px}
+  .admin-sidebar .admin-module-links a{padding:10px 8px;font-size:12px}
+  .reader-nav-group button,.reader-signout{font-size:12px}
+  .reader-topbar{flex-direction:column;align-items:stretch}
+  .reader-topbar .button{width:100%;white-space:normal}
+  .admin-topbar{flex-wrap:wrap;gap:10px}
+}
+.secure-auth-card{box-shadow:none!important}
+.admin-auth-card{box-shadow:none!important}
+.account-auth-card,.secure-auth-page,.admin-auth-wrap{box-shadow:none!important}
