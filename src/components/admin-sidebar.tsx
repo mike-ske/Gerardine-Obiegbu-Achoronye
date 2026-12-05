@@ -53,10 +53,11 @@ export default function AdminSidebar() {
     return searchParams.get("section") === new URLSearchParams(query).get("section");
   }
 
-  return <aside className={`admin-sidebar${mobileOpen ? " is-open" : ""}`}>
+  return <><aside className={`admin-sidebar${mobileOpen ? " is-open" : ""}`}>
     <Link href="/admin" className="admin-brand" onClick={() => setMobileOpen(false)}><Image src="/images/gerardine-dove-logo.jpeg" alt="" width={42} height={42}/><span><b>GERARDINE</b><small>BOOKSTORE ADMIN</small></span></Link>
     <button className="admin-mobile-menu-toggle" type="button" aria-expanded={mobileOpen} onClick={() => setMobileOpen((open) => !open)}><Icon name={mobileOpen ? "close" : "menu"} size={17}/>{mobileOpen ? "Close menu" : "Management menu"}</button>
+    {mobileOpen && <button type="button" className="admin-mobile-backdrop" aria-label="Close management menu" onClick={() => setMobileOpen(false)} />}
     <nav className="admin-module-links" aria-label="Admin sections">{groups.map((group) => <div className="admin-nav-group" key={group}><span className="admin-side-label">{group}</span>{sections.filter((item) => item.group === group).map((item) => <Link href={item.href} key={item.label} className={isActive(item.href) ? "active" : ""} aria-current={isActive(item.href) ? "page" : undefined} onClick={() => setMobileOpen(false)}><Icon name={item.icon} size={16}/><span>{item.label}</span></Link>)}</div>)}</nav>
     <div className="admin-sidebar-bottom"><span>Signed in as {email || "administrator"}</span><small>Administrator access is protected.</small><button type="button" className="admin-signout" onClick={signOut}>Sign out</button></div>
-  </aside>;
+  </aside></>;
 }
