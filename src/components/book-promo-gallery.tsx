@@ -10,6 +10,8 @@ const promos = [
   { src: "/images/campaign/simple-spiritual-relatable.jpeg", alt: "A relatable message from The Pilgrim’s Journey" },
   { src: "/images/campaign/what-youll-discover.jpeg", alt: "What readers will discover in The Pilgrim’s Journey" },
   { src: "/images/campaign/author-profile.jpeg", alt: "Meet the author of The Pilgrim’s Journey" },
+  { src: "/images/pilgrims-journey-promo.jpg", alt: "The Pilgrim’s Journey new release advertisement" },
+  { src: "/images/pilgrims-journey-message.jpg", alt: "Why readers connect with The Pilgrim’s Journey" },
 ];
 
 export default function BookPromoGallery() {
