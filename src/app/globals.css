@@ -882,3 +882,19 @@ img,video,canvas,svg{max-width:100%}
 .secure-auth-form,.auth-carousel,.auth-carousel-slide,.secure-auth-visual,
 .secure-auth-brand img { box-shadow:none !important; }
 .secure-auth-card { border:1px solid #e6e8e9; }
+
+
+/* Give the author profile more presence and vertical space. */
+.author-profile-photo { min-height: 620px; padding: 34px; }
+.author-profile-photo .author-photo {
+  width: min(100%, 430px); max-width: 430px; height: 540px;
+  max-height: none; aspect-ratio: auto; object-fit: cover; object-position: center top;
+}
+@media (max-width: 760px) {
+  .author-profile-photo { min-height: 500px; padding: 22px; }
+  .author-profile-photo .author-photo { width: min(100%, 390px); height: 450px; max-width: 390px; }
+}
+@media (max-width: 520px) {
+  .author-profile-photo { min-height: 450px; padding: 18px; }
+  .author-profile-photo .author-photo { height: 400px; max-width: 100%; }
+}
