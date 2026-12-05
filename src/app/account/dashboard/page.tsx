@@ -52,6 +52,7 @@ export default function CustomerDashboard() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [active, setActive] = useState("dashboard");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [orders, setOrders] = useState<Order[]>([]);
   const [orderFilter, setOrderFilter] = useState("all");
   const [library, setLibrary] = useState<{ id: string; productId: string; title: string; format: string; accessType: string; available: boolean; signedUrl?: string }[]>([]);
@@ -166,6 +167,8 @@ export default function CustomerDashboard() {
   async function selectSection(id: string) {
     setMobileMenuOpen(false);
     setActive(id);
+    const nextUrl = id === "dashboard" ? "/account/dashboard" : `/account/dashboard?section=${encodeURIComponent(id)}`;
+    if (`${window.location.pathname}${window.location.search}` !== nextUrl) router.push(nextUrl, { scroll: false });
     setRecords([]);
     setTitle(""); setEditingRecord(null); setAddress({ phone: "", line1: "", line2: "", city: "", state: "", postalCode: "", country: "" });
     const accessToken = await token();
@@ -255,14 +258,44 @@ export default function CustomerDashboard() {
     finally { setBusy(false); }
   }
   async function signOut() { await bookstoreAuth.auth.signOut(); router.replace("/account"); }
+  function toggleSidebarCollapsed() {
+    setSidebarCollapsed((current) => {
+      const next = !current;
+      try { window.localStorage.setItem("reader-sidebar-collapsed", String(next)); } catch { /* Keep this session usable when storage is unavailable. */ }
+      return next;
+    });
+  }
+  useEffect(() => {
+    try { setSidebarCollapsed(window.localStorage.getItem("reader-sidebar-collapsed") === "true"); } catch { /* Use the full sidebar by default. */ }
+  }, []);
+  useEffect(() => {
+    const syncSectionFromUrl = () => {
+      const requested = new URLSearchParams(window.location.search).get("section") || "dashboard";
+      if (!menus.some((item) => item.id === requested) || requested === active) return;
+      setActive(requested);
+      setMobileMenuOpen(false);
+      setRecords([]);
+      void token().then((accessToken) => accessToken ? load(requested, accessToken) : undefined).catch((error) => setMessage(error instanceof Error ? error.message : "This section could not be loaded."));
+    };
+    window.addEventListener("popstate", syncSectionFromUrl);
+    return () => window.removeEventListener("popstate", syncSectionFromUrl);
+  }, [active, load, token]);
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileMenuOpen(false); };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener("keydown", closeOnEscape); };
+  }, [mobileMenuOpen]);
 
   return <main className="reader-workspace">
     {mobileMenuOpen && <button type="button" className="reader-mobile-backdrop" aria-label="Close account menu" onClick={() => setMobileMenuOpen(false)} />}
-    <aside id="reader-account-menu" className={`reader-sidebar${mobileMenuOpen ? " is-open" : ""}`}>
-      <Link href="/" className="reader-brand"><Image src="/images/gerardine-dove-logo.jpeg" alt="" width={42} height={42}/><span><b>GERARDINE</b><small>READER SPACE</small></span></Link>
+    <aside id="reader-account-menu" className={`reader-sidebar${mobileMenuOpen ? " is-open" : ""}${sidebarCollapsed ? " is-collapsed" : ""}`}>
+      <div className="reader-sidebar-head"><Link href="/" className="reader-brand" onClick={() => setMobileMenuOpen(false)}><Image src="/images/gerardine-dove-logo.jpeg" alt="" width={42} height={42}/><span><b>GERARDINE</b><small>READER SPACE</small></span></Link><button type="button" className="reader-sidebar-collapse-toggle" onClick={toggleSidebarCollapsed} aria-label={sidebarCollapsed ? "Expand account sidebar" : "Collapse account sidebar"} aria-expanded={!sidebarCollapsed} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}><Icon name={sidebarCollapsed ? "sidebar-open" : "sidebar-close"} size={18}/></button></div>
       <div className="reader-account"><span className="reader-avatar">{(name || email || "R").slice(0, 1).toUpperCase()}</span><span><b>{name || "Reader account"}</b><small>{email}</small></span></div>
-      {(["Overview", "Discover", "My purchases", "My library", "Account"] as const).map((group) => <div className="reader-nav-group" key={group}><span className="reader-group-label">{group}</span>{menus.filter((item) => item.group === group).map((item) => <button type="button" key={item.id} className={active === item.id ? "active" : ""} onClick={() => selectSection(item.id)}><Icon name={readerMenuIcon(item.id)} size={16}/><span>{item.label}</span></button>)}</div>)}
-      <button className="reader-signout" type="button" onClick={signOut}>Sign out</button>
+      <nav className="reader-navigation" aria-label="Reader account sections">{(["Overview", "Discover", "My purchases", "My library", "Account"] as const).map((group) => <div className="reader-nav-group" key={group}><span className="reader-group-label">{group}</span>{menus.filter((item) => item.group === group).map((item) => <button type="button" key={item.id} title={sidebarCollapsed ? item.label : undefined} aria-label={item.label} data-tooltip={item.label} className={active === item.id ? "active" : ""} onClick={() => selectSection(item.id)}><Icon name={readerMenuIcon(item.id)} size={16}/><span>{item.label}</span></button>)}</div>)}</nav>
+      <button className="reader-signout" type="button" onClick={signOut}><Icon name="logout" size={16}/><span>Sign out</span></button>
     </aside>
     <section className="reader-main">
       <header className="reader-topbar"><div className="reader-topbar-heading"><button type="button" className="reader-menu-toggle" aria-expanded={mobileMenuOpen} aria-controls="reader-account-menu" onClick={() => setMobileMenuOpen((open) => !open)}><Icon name={mobileMenuOpen ? "close" : "menu"} size={17}/><span>{mobileMenuOpen ? "Close menu" : "Account menu"}</span></button><span className="admin-top-eyebrow">GERARDINE BOOKSTORE</span><h1>{current.label}</h1></div><Link href="/books" className="button button-gold">Browse catalogue</Link></header>
