@@ -1,1 +1,10 @@
-export default function Loading(){return <section className="section-pad"><div className="container"><div className="skeleton skeleton-title"/><div className="skeleton skeleton-line"/><div className="skeleton-grid">{[1,2,3,4].map(x=><div className="skeleton skeleton-card" key={x}/>)}</div></div></section>}
+export default function Loading() {
+  return (
+    <div className="admin-route-loading" role="status" aria-live="polite">
+      <div className="admin-loader-card">
+        <span className="admin-loader-orbit" aria-hidden="true"><i /><i /><i /></span>
+        <div><b>Loading your page</b><span>Please wait a moment</span></div>
+      </div>
+    </div>
+  );
+}
