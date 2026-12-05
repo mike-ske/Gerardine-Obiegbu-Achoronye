@@ -316,11 +316,6 @@ img,video,canvas,svg{max-width:100%}
   .reader-nav-group{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-/* Reader workspace follows the clean, compact dashboard reference while keeping bookstore navy and gold. */
-.reader-workspace{min-height:100vh;display:grid;grid-template-columns:264px minmax(0,1fr);background:#f3f5f7;color:#243747}
-.admin-module-action{display:block;width:100%;padding:9px 11px;border:0;border-radius:9px;background:transparent;color:inherit;text-align:left;font:inherit;font-size:12px;line-height:1.35;opacity:.88;cursor:pointer}.admin-module-action:hover,.admin-module-action:focus-visible{background:rgba(197,158,88,.16);color:var(--brand-gold,#c59e58);outline:none}
-.admin-order-filters{display:flex;align-items:center;gap:8px}.admin-order-filters select,.reader-panel-heading select{min-height:38px;padding:8px 10px;border:1px solid #dce4ea;border-radius:8px;background:#fff;color:#526575;font:inherit;font-size:11px}.admin-order-filters .admin-search{min-width:180px}
-.reader-record-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}.reader-address-fields{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.reader-address-fields label{display:grid;gap:6px;color:#657888;font-size:10px}.reader-address-fields input{width:100%;padding:11px;border:1px solid #dce4ea;border-radius:8px;background:#fff;font-size:12px}.reader-record-actions{display:flex;flex-wrap:wrap;gap:6px}.reader-checkbox{display:flex;align-items:center;gap:9px;color:#657888;font-size:12px}.reader-checkbox input{accent-color:#18344e}.reader-library-row audio{display:block;width:min(360px,100%);margin-top:10px}.reader-payment-date{display:block;margin:0 0 8px;color:#87939c;font-size:10px}.digital-upload-control{display:grid;gap:6px;min-width:180px;color:#526575;font-size:11px}.digital-upload-control input{max-width:240px;font-size:10px}.digital-upload-control small{max-width:240px;color:#87939c;font-size:9px;line-height:1.4}.admin-payment-reference{display:flex;flex-wrap:wrap;gap:16px;margin:7px 0;color:#71808c;font-size:11px}
 .reader-sidebar{background:#fff;border-right:1px solid #e7eaed;padding:22px 17px;display:flex;flex-direction:column;gap:15px;min-height:100vh}
 .reader-brand{display:flex;align-items:center;gap:11px;padding:0 4px 18px;border-bottom:1px solid #e8ecef;color:#18344e}
 .reader-brand-mark{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--gold);font:italic 25px var(--serif);color:#17334d}
@@ -1103,3 +1098,24 @@ img,video,canvas,svg{max-width:100%}
   .admin-sidebar-head .admin-brand small{font-size:7px;letter-spacing:.08em}
   .admin-sidebar-head .admin-mobile-menu-toggle{min-width:70px;padding-inline:8px}
 }
+
+/* Reader workspace follows the clean, compact dashboard reference while keeping bookstore navy and gold. */
+.reader-workspace{min-height:100vh;display:grid;grid-template-columns:264px minmax(0,1fr);background:#f3f5f7;color:#243747}
+.admin-module-action{display:block;width:100%;padding:9px 11px;border:0;border-radius:9px;background:transparent;color:inherit;text-align:left;font:inherit;font-size:12px;line-height:1.35;opacity:.88;cursor:pointer}.admin-module-action:hover,.admin-module-action:focus-visible{background:rgba(197,158,88,.16);color:var(--brand-gold,#c59e58);outline:none}
+.admin-order-filters{display:flex;align-items:center;gap:8px}.admin-order-filters select,.reader-panel-heading select{min-height:38px;padding:8px 10px;border:1px solid #dce4ea;border-radius:8px;background:#fff;color:#526575;font:inherit;font-size:11px}.admin-order-filters .admin-search{min-width:180px}
+.reader-record-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}.reader-address-fields{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.reader-address-fields label{display:grid;gap:6px;color:#657888;font-size:10px}.reader-address-fields input{width:100%;padding:11px;border:1px solid #dce4ea;border-radius:8px;background:#fff;font-size:12px}.reader-record-actions{display:flex;flex-wrap:wrap;gap:6px}.reader-checkbox{display:flex;align-items:center;gap:9px;color:#657888;font-size:12px}.reader-checkbox input{accent-color:#18344e}.reader-library-row audio{display:block;width:min(360px,100%);margin-top:10px}.reader-payment-date{display:block;margin:0 0 8px;color:#87939c;font-size:10px}.digital-upload-control{display:grid;gap:6px;min-width:180px;color:#526575;font-size:11px}.digital-upload-control input{max-width:240px;font-size:10px}.digital-upload-control small{max-width:240px;color:#87939c;font-size:9px;line-height:1.4}.admin-payment-reference{display:flex;flex-wrap:wrap;gap:16px;margin:7px 0;color:#71808c;font-size:11px}
+
+/* Keep the admin drawer groups compact; prevent grid tracks from stretching labels apart. */
+@media(max-width:1024px){
+  .admin-sidebar .admin-module-links{box-sizing:border-box;display:flex!important;flex-direction:column;align-content:flex-start;align-items:stretch;justify-content:flex-start;gap:8px}
+  .admin-sidebar .admin-module-links>.admin-mobile-drawer-head{align-self:start;min-height:0;margin:0 0 4px}
+  .admin-sidebar .admin-module-links>.admin-nav-group{box-sizing:border-box;display:flex;flex:0 0 auto;flex-direction:column;align-self:stretch;align-content:flex-start;align-items:stretch;justify-content:flex-start;gap:3px;min-height:0;height:auto;margin:0;padding:5px 0 0}
+  .admin-sidebar .admin-module-links>.admin-nav-group+.admin-nav-group{margin:0;padding-top:9px}
+  .admin-sidebar .admin-nav-group>.admin-side-label{align-self:start;margin:0;padding:5px 10px 4px;line-height:1.2}
+  .admin-sidebar .admin-nav-group>a{align-self:start;margin:0}
+}
+@media(max-width:600px){.admin-topbar .admin-profile-link{display:none!important}}
+.admin-file-field input[type=file],.digital-upload-control input[type=file]{display:block;width:100%;max-width:100%;margin-top:8px;padding:8px;border:1px dashed #cbd5dc;border-radius:10px;background:#f8fafb;color:#526575;font:inherit;font-size:12px}
+.admin-file-field input[type=file]::file-selector-button,.digital-upload-control input[type=file]::file-selector-button{margin-right:10px;padding:8px 12px;border:1px solid #d8e0e5;border-radius:8px;background:#fff;color:#173b58;font:inherit;font-weight:700;cursor:pointer}
+.admin-file-field input[type=file]::file-selector-button:hover,.digital-upload-control input[type=file]::file-selector-button:hover{border-color:#c59e58;background:#fbf8f2}
+.admin-file-field small,.digital-upload-control small{display:block;margin-top:6px;overflow-wrap:anywhere}

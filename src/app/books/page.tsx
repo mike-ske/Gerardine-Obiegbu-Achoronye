@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Explore the editions" };
 export const dynamic = "force-dynamic";
 
 export default async function Books() {
-  let data: Array<{ id?: string; slug: string; title: string; format: string; price: number | string; currency: string; description: string | null; inventory_quantity: number | null }> = [];
+  let data: Array<{ id?: string; slug: string; title: string; format: string; price: number | string; currency: string; description: string | null; inventory_quantity: number | null; cover_image_url?: string | null }> = [];
   let catalogUnavailable = false;
   try {
     data = await laravelGetAllCatalog<typeof data[number]>();

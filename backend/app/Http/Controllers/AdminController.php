@@ -84,6 +84,18 @@ class AdminController extends Controller
 
     public function upload(Request $request)
     {
+        if ($request->hasFile('cover')) {
+            $data = $request->validate(['productId' => 'required|uuid', 'cover' => 'required|image|mimes:jpg,jpeg,png,webp|max:10240']);
+            $book = Book::findOrFail($data['productId']);
+            $path = $request->file('cover')->storePublicly('book-covers', 'public');
+            $book->cover_image_url = Storage::disk('public')->url($path);
+            $book->save();
+            $this->invalidateCatalog();
+            app(AuditLogger::class)->record($request->user(), 'book.cover_uploaded', 'book', $book->id);
+
+            return response()->json(['product' => $book]);
+        }
+
         $v = $request->validate(['productId' => 'required|uuid', 'contentType' => 'required|string|in:application/pdf,audio/mpeg,audio/mp4,audio/aac,audio/x-m4a', 'size' => 'required|integer|min:1|max:524288000']);
         $book = Book::findOrFail($v['productId']);
         $ebook = $book->format === 'ebook';
