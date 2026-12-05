@@ -3,7 +3,8 @@ import Link from "next/link";
 import ProductCard from "@/components/product-card";
 import FadeIn from "@/components/fade-in";
 import { laravelGetAllCatalog } from "@/lib/laravel-server";
-import Icon from "@/components/icon";\nimport BookPromoGallery from "@/components/book-promo-gallery";
+import Icon from "@/components/icon";
+import BookPromoGallery from "@/components/book-promo-gallery";
 
 export const dynamic = "force-dynamic";
 
